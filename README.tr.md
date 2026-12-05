@@ -16,6 +16,8 @@ ve tüm antrenmanlarınızı saklayın — hepsi cihazınızda, hepsi ücretsiz.
 [![PR'lar açık](https://img.shields.io/badge/PR-a%C3%A7%C4%B1k-brightgreen?style=flat-square)](#-katk%C4%B1da-bulunun)
 [![GitHub yıldızları](https://img.shields.io/github/stars/alisenn/stridefree?style=flat-square&color=yellow)](https://github.com/alisenn/stridefree/stargazers)
 
+> **📱 Android test kullanıcısı arıyorum!** StrideFree'nin Google Play'de herkese açılması için birkaç test kullanıcısı daha gerekiyor. Gmail adresinizi **canykimy@gmail.com**'a yazın, ekleyeyim. iOS sürümü App Store incelemesinde.
+
 ### [▶ Tarayıcıda deneyin](https://alisenn.github.io/stridefree/)
 <sub>Sanal bant bağlamak için <b>Demo</b>'ya dokunun — cihaz gerekmez.</sub>
 

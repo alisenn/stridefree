@@ -16,6 +16,8 @@ and keep every workout — all on your device, all for free.
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square)](#-contributing)
 [![GitHub stars](https://img.shields.io/github/stars/alisenn/stridefree?style=flat-square&color=yellow)](https://github.com/alisenn/stridefree/stargazers)
 
+> **📱 Android testers wanted!** Google Play needs a few more testers before StrideFree can go public. Email your Gmail address to **canykimy@gmail.com** and I'll add you. iOS is in App Store review.
+
 ### [▶ Try it in your browser](https://alisenn.github.io/stridefree/)
 <sub>Tap <b>Demo</b> to connect a simulated treadmill — no hardware needed.</sub>
 
