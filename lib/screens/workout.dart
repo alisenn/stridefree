@@ -292,6 +292,45 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                         ],
                       ),
                     ),
+                  // İlk antrenmanda bir kez sor: bant da geri sayıyorsa çift beklemeyi kaldır.
+                  if (settings.appCountdown == null &&
+                      wc.state == RunState.running)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                      decoration: BoxDecoration(
+                        color: cs.secondaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            tx(
+                              'Bandınız da başlarken kendi geri sayımını yapıyor mu? Öyleyse uygulamadaki 3 saniyelik geri sayımı kapatabiliriz.',
+                              'Does your treadmill also count down before starting? If so, we can turn off the app\'s 3-second countdown.',
+                            ),
+                            style: TextStyle(color: cs.onSecondaryContainer),
+                          ),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              TextButton(
+                                onPressed: () => settings.setAppCountdown(true),
+                                child: Text(tx('Kalsın', 'Keep it')),
+                              ),
+                              TextButton(
+                                onPressed: () =>
+                                    settings.setAppCountdown(false),
+                                child: Text(
+                                  tx('Geri sayımı kapat', 'Turn off countdown'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   // ---- büyük göstergeler ----
                   Row(
                     children: [

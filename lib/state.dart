@@ -20,6 +20,16 @@ late SharedPreferences prefs;
 class SettingsStore extends ChangeNotifier {
   double weightKg = prefs.getDouble('weight') ?? 75;
   double heightCm = prefs.getDouble('height') ?? 170;
+
+  /// Başlarken uygulamanın 3 sn geri sayımı. null = henüz sorulmadı (sayar).
+  /// Bant zaten kendi geri sayımını yapıyorsa kapatılabilir.
+  bool? appCountdown = prefs.getBool('countdown');
+
+  void setAppCountdown(bool v) {
+    prefs.setBool('countdown', appCountdown = v);
+    notifyListeners();
+  }
+
   int age = prefs.getInt('age') ?? 30;
   double speedLimit = prefs.getDouble('speedLimit') ?? 16;
   double speedStep = prefs.getDouble('speedStep') ?? 0.5;
@@ -80,6 +90,7 @@ class SettingsStore extends ChangeNotifier {
   Map<String, dynamic> toJson() => {
     'weight': weightKg,
     'height': heightCm,
+    if (appCountdown != null) 'countdown': appCountdown,
     'age': age,
     'speedLimit': speedLimit,
     'speedStep': speedStep,
@@ -90,6 +101,8 @@ class SettingsStore extends ChangeNotifier {
 
   void restore(Map<String, dynamic> j) {
     double? d(String k) => (j[k] as num?)?.toDouble();
+    final cd = j['countdown'];
+    if (cd is bool) setAppCountdown(cd);
     setManualIncline(enabled: j['manIncEnabled'] as bool?, pct: d('manIncPct'));
     update(
       weight: d('weight'),
@@ -550,6 +563,13 @@ class WorkoutController extends ChangeNotifier {
     this.goal = goal;
     _reset();
     WakelockPlus.enable().catchError((_) {});
+    if (settings.appCountdown == false) {
+      // Bant kendi geri sayımını yapıyor: uygulama beklemeden başlatır.
+      countdown = 0;
+      // Ekran bandın komut yanıtlarını beklemeden açılsın.
+      unawaited(_startRunning());
+      return;
+    }
     state = RunState.countdown;
     countdown = 3;
     notifyListeners();
@@ -817,37 +837,53 @@ class WorkoutController extends ChangeNotifier {
     segmentIndex = i;
     final s = program!.segments[i];
     HapticFeedback.heavyImpact();
+    if (i > 0) _armKick();
     setSpeed(s.speed);
     setIncline(s.incline);
   }
 
-  void _armKick() {
-    final now = DateTime.now();
+  void _armKick([DateTime? at]) {
+    final now = at ?? DateTime.now();
     _kickUntil = now.add(const Duration(seconds: 20));
     _lastKick = now;
     beltNotMoving = false;
   }
 
-  /// Bant başlatıldıktan sonra hâlâ duruyorsa hız komutunu birkaç kez yeniden
-  /// gönderir; 20 sn sonunda hâlâ duruyorsa kullanıcıya uyarı gösterir.
-  /// Bant hareket ediyorsa hiçbir şey göndermez (konsoldan yapılan ayarla çakışmaz).
+  /// Testler için: hız/eğim tekrar penceresini [at] anında aç ve adımla.
+  @visibleForTesting
+  void debugArmKick(DateTime at) => _armKick(at);
+  @visibleForTesting
+  void debugKick(DateTime now) => _kickIfStalled(now);
+
+  /// Başla/Devam/bölüm değişiminden sonraki 20 sn içinde bant hedef hıza
+  /// (ve eğime) gelmediyse komutu 3 sn'de bir yeniden gönderir. Birçok bant
+  /// kendi geri sayımı sırasında gelen komutu yok sayıp en düşük hızla başlar.
+  /// Hedefe bir kez ulaşınca durur; böylece sonradan konsoldan yapılan
+  /// ayarlarla çakışmaz. 20 sn sonunda bant hâlâ duruyorsa uyarı gösterir.
   void _kickIfStalled(DateTime now) {
     final t = dev.treadmill;
-    final moving = speed >= 0.5;
-    if (moving) {
-      beltNotMoving = false;
+    if (speed >= 0.5) beltNotMoving = false;
+    final until = _kickUntil;
+    if (until == null || t == null || targetSpeed <= 0) return;
+
+    final reportedIncline = dev.last.inclinePct;
+    final speedOk = (speed - targetSpeed).abs() <= 0.3;
+    final inclineOk =
+        !t.supportsIncline ||
+        reportedIncline == null ||
+        (reportedIncline - targetIncline).abs() <= 0.5;
+    if (speedOk && inclineOk) {
       _kickUntil = null;
       return;
     }
-    final until = _kickUntil;
-    if (until == null || t == null || targetSpeed <= 0) return;
     if (now.isBefore(until)) {
       if (t.controllable && now.difference(_lastKick ?? now).inSeconds >= 3) {
         _lastKick = now;
-        t.setSpeed(targetSpeed);
+        if (!speedOk) t.setSpeed(targetSpeed);
+        if (!inclineOk) t.setIncline(targetIncline);
       }
     } else {
-      beltNotMoving = true;
+      if (speed < 0.5) beltNotMoving = true;
       _kickUntil = null;
     }
   }

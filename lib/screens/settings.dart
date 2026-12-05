@@ -114,6 +114,18 @@ class SettingsScreen extends StatelessWidget {
                 onSelectionChanged: (v) => s.update(step: v.first),
               ),
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(tx('Başlarken 3 sn geri say', '3-second countdown')),
+              subtitle: Text(
+                tx(
+                  'Bandınız kendi geri sayımını yapıyorsa kapatın',
+                  'Turn off if your treadmill counts down by itself',
+                ),
+              ),
+              value: s.appCountdown ?? true,
+              onChanged: s.setAppCountdown,
+            ),
           ]),
           _Section(tx('Nabız bölgeleri', 'Heart-rate zones'), [
             for (var z = 1; z <= 5; z++)
