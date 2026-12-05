@@ -34,6 +34,10 @@ abstract class Treadmill {
   double maxIncline = 15;
   bool supportsIncline = true;
 
+  /// false: bant uygulamadan komut kabul etmiyor (yalnızca veri gönderiyor).
+  /// O zaman bant kendi düğmeleriyle kullanılır, uygulama yine kaydeder.
+  bool get controllable => true;
+
   Future<void> start();
   Future<void> pause();
   Future<void> stop();
@@ -123,6 +127,123 @@ int parseHeartRate(List<int> b) {
 }
 
 // ---------------------------------------------------------------------------
+// FTMS Control Point (0x2AD9) protokolü — Bluetooth'tan bağımsız, test edilebilir
+// ---------------------------------------------------------------------------
+
+/// FTMS Control Point sonuç kodları (yanıt: 0x80, istek opcode'u, sonuç).
+const ftmsSuccess = 0x01;
+const ftmsOpNotSupported = 0x02;
+const ftmsInvalidParameter = 0x03;
+const ftmsOperationFailed = 0x04;
+const ftmsControlNotPermitted = 0x05;
+
+/// Komutları sırayla gönderir ve bandın onayını (indication) bekler.
+///
+/// Birçok bant önce "Request Control" (0x00) için başarı yanıtı vermeden sonraki
+/// komutları sessizce yok sayar; bazıları izni zamanla geri alır ve
+/// "Control Not Permitted" döner. Bu sınıf izni gerektiğinde yeniden ister ve
+/// komutu bir kez tekrarlar. Yanıt gelmezse (bazı bantlar hiç göndermez)
+/// zaman aşımından sonra devam eder.
+class FtmsControl {
+  final Future<void> Function(List<int> bytes) _write;
+  final Duration timeout;
+  bool _granted = false;
+  bool _refused = false;
+  Future<void> _queue = Future.value();
+  Completer<List<int>>? _pending;
+  int? _pendingOp;
+
+  FtmsControl(
+    this._write,
+    Stream<List<int>> indications, {
+    this.timeout = const Duration(milliseconds: 1500),
+  }) {
+    indications.listen(_onIndication);
+  }
+
+  /// Bant kontrol iznini açıkça reddetti mi (yanıt geldi ve başarısızdı).
+  bool get refused => _refused;
+
+  /// Son komutun sonucu (null: yanıt gelmedi).
+  int? lastResult;
+
+  void _onIndication(List<int> v) {
+    if (v.length >= 3 && v[0] == 0x80 && v[1] == _pendingOp) {
+      final p = _pending;
+      if (p != null && !p.isCompleted) p.complete(v);
+    }
+  }
+
+  /// Komutu yazar, yanıtın sonuç kodunu döndürür (zaman aşımında null).
+  Future<int?> _send(List<int> cmd) async {
+    _pendingOp = cmd.first;
+    final c = _pending = Completer<List<int>>();
+    try {
+      await _write(cmd);
+    } catch (e) {
+      debugPrint('FTMS yazma hatası: $e');
+      return null;
+    }
+    try {
+      final r = await c.future.timeout(timeout);
+      return r[2];
+    } on TimeoutException {
+      return null;
+    } finally {
+      _pending = null;
+      _pendingOp = null;
+    }
+  }
+
+  Future<void> _requestControl() async {
+    final r = await _send([0x00]);
+    // Yanıt hiç gelmezse izin varsayılır (bazı bantlar indication göndermez).
+    _granted = r == null || r == ftmsSuccess;
+    _refused = r != null && r != ftmsSuccess;
+  }
+
+  /// Bağlanınca bir kez çağrılır.
+  Future<void> init() => _enqueue(_requestControl);
+
+  /// Komutu kuyruğa alır; gerekirse önce izin ister, izin geri alınmışsa bir kez
+  /// yeniden ister ve tekrar dener. Sonuç kodunu döndürür.
+  Future<int?> command(List<int> cmd) {
+    final done = Completer<int?>();
+    _enqueue(() async {
+      if (!_granted) await _requestControl();
+      var r = await _send(cmd);
+      if (r == ftmsControlNotPermitted) {
+        await _requestControl();
+        r = await _send(cmd);
+      }
+      if (r == ftmsSuccess) _refused = false;
+      lastResult = r;
+      done.complete(r);
+    });
+    return done.future;
+  }
+
+  Future<void> _enqueue(Future<void> Function() job) {
+    final next = _queue.then((_) => job());
+    _queue = next.catchError((Object e) => debugPrint('FTMS: $e'));
+    return next;
+  }
+}
+
+/// Hızı bandın bildirdiği adıma (Supported Speed Range, 0.01 km/s birim) yuvarlar.
+@visibleForTesting
+int ftmsSpeedValue(
+  double kmh, {
+  double min = 0,
+  double max = 99,
+  double step = 0.01,
+}) {
+  final s = step <= 0 ? 0.01 : step;
+  final snapped = min + ((kmh.clamp(min, max) - min) / s).round() * s;
+  return (snapped.clamp(min, max) * 100).round();
+}
+
+// ---------------------------------------------------------------------------
 // Gerçek FTMS koşu bandı
 // ---------------------------------------------------------------------------
 
@@ -169,7 +290,8 @@ Future<Treadmill> connectAnyTreadmill(
 
 class FtmsTreadmill extends Treadmill {
   final BluetoothDevice device;
-  BluetoothCharacteristic? _cp;
+  FtmsControl? _ctl;
+  double _speedStep = 0.01;
   final _data = StreamController<TreadmillData>.broadcast();
   final _conn = StreamController<bool>.broadcast();
   final List<StreamSubscription> _subs = [];
@@ -225,6 +347,7 @@ class FtmsTreadmill extends Treadmill {
           minSpeed = r.u16() / 100;
           maxSpeed = r.u16() / 100;
         }
+        if (r.has(2)) _speedStep = r.u16() / 100;
       } catch (_) {}
     }
     final ir = find(inclineRangeChar);
@@ -239,36 +362,50 @@ class FtmsTreadmill extends Treadmill {
       } catch (_) {}
     }
 
-    _cp = find(controlPointChar);
-    if (_cp != null) {
+    final cp = find(controlPointChar);
+    if (cp != null) {
+      final ind = StreamController<List<int>>.broadcast();
+      _subs.add(cp.onValueReceived.listen(ind.add));
       try {
-        await _cp!.setNotifyValue(true); // indication
-      } catch (_) {}
-      await _write([0x00]); // Request Control
+        await cp.setNotifyValue(true); // indication: komut yanıtları
+      } catch (e) {
+        debugPrint('FTMS control point bildirimi açılamadı: $e');
+      }
+      _ctl = FtmsControl(
+        (b) => cp.write(b, withoutResponse: false),
+        ind.stream,
+      );
+      await _ctl!.init(); // Request Control
     }
   }
 
-  Future<void> _write(List<int> bytes) async {
-    final cp = _cp;
-    if (cp == null) return;
-    try {
-      await cp.write(bytes, withoutResponse: false);
-    } catch (e) {
-      debugPrint('FTMS yazma hatası: $e');
+  /// Control point yoksa ya da bant izni reddettiyse bant yalnızca veri gönderir.
+  @override
+  bool get controllable => _ctl != null && !_ctl!.refused;
+
+  Future<void> _cmd(List<int> bytes) async {
+    final r = await _ctl?.command(bytes);
+    if (r != null && r != ftmsSuccess) {
+      debugPrint('FTMS komutu ${bytes.first} reddedildi: sonuç $r');
     }
   }
 
   @override
-  Future<void> start() => _write([0x07]);
+  Future<void> start() => _cmd([0x07]);
   @override
-  Future<void> pause() => _write([0x08, 0x02]);
+  Future<void> pause() => _cmd([0x08, 0x02]);
   @override
-  Future<void> stop() => _write([0x08, 0x01]);
+  Future<void> stop() => _cmd([0x08, 0x01]);
 
   @override
   Future<void> setSpeed(double kmh) {
-    final v = (kmh.clamp(minSpeed, maxSpeed) * 100).round();
-    return _write([0x02, v & 0xFF, (v >> 8) & 0xFF]);
+    final v = ftmsSpeedValue(
+      kmh,
+      min: minSpeed,
+      max: maxSpeed,
+      step: _speedStep,
+    );
+    return _cmd([0x02, v & 0xFF, (v >> 8) & 0xFF]);
   }
 
   @override
@@ -276,7 +413,7 @@ class FtmsTreadmill extends Treadmill {
     if (!supportsIncline) return Future.value();
     var v = (pct.clamp(minIncline, maxIncline) * 10).round();
     if (v < 0) v += 0x10000;
-    return _write([0x03, v & 0xFF, (v >> 8) & 0xFF]);
+    return _cmd([0x03, v & 0xFF, (v >> 8) & 0xFF]);
   }
 
   @override

@@ -454,6 +454,15 @@ class WorkoutController extends ChangeNotifier {
   /// Bağlantı kopması yüzünden otomatik duraklatıldı
   bool pausedByDisconnect = false;
 
+  /// Başla/Devam'dan sonra bant hâlâ duruyor (komutlar tutmadı ya da bant
+  /// kendi düğmesiyle başlatılmayı bekliyor): ekranda yol gösterici uyarı çıkar.
+  bool beltNotMoving = false;
+
+  // Başlangıçtan sonraki kısa süre içinde bant durursa hız komutunu tekrar gönder:
+  // birçok FTMS bant Start sonrası geri sayımda gelen hız komutunu yok sayar.
+  DateTime? _kickUntil;
+  DateTime? _lastKick;
+
   Timer? _timer;
   StreamSubscription? _dataSub;
   int? _lastDeviceDist;
@@ -582,6 +591,8 @@ class WorkoutController extends ChangeNotifier {
     _nextSampleAt = 5;
     _lastSavedAt = 0;
     pausedByDisconnect = false;
+    beltNotMoving = false;
+    _kickUntil = null;
   }
 
   Future<void> _startRunning() async {
@@ -596,6 +607,7 @@ class WorkoutController extends ChangeNotifier {
     state = RunState.running;
     dev.keepAlive = true;
     WorkoutBackground.start(title, tx('Antrenman başladı', 'Workout started'));
+    _armKick();
     await t.start();
     if (program != null) {
       _applySegment(0);
@@ -688,6 +700,7 @@ class WorkoutController extends ChangeNotifier {
     var dt = now.difference(_lastTick ?? now).inMilliseconds / 1000;
     _lastTick = now;
     elapsed = _elapsedNow();
+    _kickIfStalled(now);
     if (dt > _gapThreshold) {
       // Uygulama askıdaydı. Mesafeyi burada tahmin etme; bandın sayaçları gelince
       // _onData telafi eder (veri gelmeden bağlantı koparsa yukarıda son hızla).
@@ -808,6 +821,37 @@ class WorkoutController extends ChangeNotifier {
     setIncline(s.incline);
   }
 
+  void _armKick() {
+    final now = DateTime.now();
+    _kickUntil = now.add(const Duration(seconds: 20));
+    _lastKick = now;
+    beltNotMoving = false;
+  }
+
+  /// Bant başlatıldıktan sonra hâlâ duruyorsa hız komutunu birkaç kez yeniden
+  /// gönderir; 20 sn sonunda hâlâ duruyorsa kullanıcıya uyarı gösterir.
+  /// Bant hareket ediyorsa hiçbir şey göndermez (konsoldan yapılan ayarla çakışmaz).
+  void _kickIfStalled(DateTime now) {
+    final t = dev.treadmill;
+    final moving = speed >= 0.5;
+    if (moving) {
+      beltNotMoving = false;
+      _kickUntil = null;
+      return;
+    }
+    final until = _kickUntil;
+    if (until == null || t == null || targetSpeed <= 0) return;
+    if (now.isBefore(until)) {
+      if (t.controllable && now.difference(_lastKick ?? now).inSeconds >= 3) {
+        _lastKick = now;
+        t.setSpeed(targetSpeed);
+      }
+    } else {
+      beltNotMoving = true;
+      _kickUntil = null;
+    }
+  }
+
   Future<void> setSpeed(double v) async {
     final t = dev.treadmill;
     if (t == null) return;
@@ -848,6 +892,7 @@ class WorkoutController extends ChangeNotifier {
       pausedByDisconnect = false;
       state = RunState.running;
       _resumeClock();
+      _armKick();
       notifyListeners();
       await t.start();
       await t.setSpeed(targetSpeed);

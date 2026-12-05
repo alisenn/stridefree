@@ -258,6 +258,40 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                         ],
                       ),
                     ),
+                  if (!wc.pausedByDisconnect &&
+                      dev.treadmill != null &&
+                      (!dev.treadmill!.controllable || wc.beltNotMoving))
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: cs.tertiaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline,
+                            color: cs.onTertiaryContainer,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              !dev.treadmill!.controllable
+                                  ? tx(
+                                      'Bu bant uygulamadan gelen komutları kabul etmiyor. Bandı kendi düğmeleri ya da kumandasıyla çalıştırın; StrideFree süre, hız ve mesafeyi kaydetmeye devam eder.',
+                                      "This treadmill doesn't accept commands from apps. Use its own buttons or remote; StrideFree keeps recording time, speed and distance.",
+                                    )
+                                  : tx(
+                                      'Bant hareket etmiyor. Güvenlik anahtarının takılı olduğundan emin olun ve gerekirse bandın kendi Start tuşuna basın; ardından hızı buradan ayarlayabilirsiniz. Başka bir uygulama banda bağlıysa kapatın.',
+                                      "The belt isn't moving. Make sure the safety key is in place and, if needed, press Start on the treadmill itself; then you can set the speed here. Close any other app connected to the treadmill.",
+                                    ),
+                              style: TextStyle(color: cs.onTertiaryContainer),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   // ---- büyük göstergeler ----
                   Row(
                     children: [
