@@ -1,0 +1,4 @@
+• More reliable treadmill control: commands wait for the treadmill's confirmation and re-request control when needed
+• If a program starts and the treadmill begins at its lowest speed, it's brought up to the target speed
+• Turn off the app's 3-second countdown if your treadmill counts down by itself (also in Profile)
+• Clear guidance when a treadmill refuses commands or the belt doesn't start

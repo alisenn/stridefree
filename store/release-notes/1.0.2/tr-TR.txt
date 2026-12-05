@@ -1,0 +1,4 @@
+• Bant bağlantısı iyileştirildi: komutlar bandın onayını bekliyor, gerekirse kontrol izni yeniden isteniyor
+• Program başında bant düşük hızla başlarsa hedef hıza getiriliyor
+• Bandınız kendi geri sayımını yapıyorsa uygulamanın 3 sn geri sayımı kapatılabilir (Profil'den de)
+• Bant komut kabul etmiyor ya da hareket etmiyorsa ekranda ne yapılacağı anlatılıyor
