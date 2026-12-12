@@ -18,8 +18,6 @@ Future<void> main() async {
   final history = HistoryStore();
   final devices = DeviceManager();
   final workout = WorkoutController(devices, settings, history);
-  final programs = ProgramStore();
-  workout.onFinished = programs.onWorkoutFinished;
 
   runApp(
     MultiProvider(
@@ -28,7 +26,7 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: history),
         ChangeNotifierProvider.value(value: devices),
         ChangeNotifierProvider.value(value: workout),
-        ChangeNotifierProvider.value(value: programs),
+        ChangeNotifierProvider(create: (_) => ProgramStore()),
       ],
       child: const StrideFreeApp(),
     ),
