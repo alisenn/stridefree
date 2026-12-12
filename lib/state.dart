@@ -13,6 +13,7 @@ import 'background.dart';
 import 'devices.dart';
 import 'l10n.dart';
 import 'models.dart';
+import 'plans.dart';
 
 late SharedPreferences prefs;
 
@@ -177,6 +178,60 @@ class ProgramStore extends ChangeNotifier {
   void remove(String id) {
     custom.removeWhere((p) => p.id == id);
     _save();
+  }
+
+  // ---- 28 günlük planlar ----
+  // planId -> tamamlanan günler (1..28). Dinlenme günleri de elle işaretlenir.
+  late final Map<String, Set<int>> planDone = _loadPlanDone();
+
+  static Map<String, Set<int>> _loadPlanDone() {
+    final raw = prefs.getString('planProgress');
+    if (raw == null) return {};
+    return (jsonDecode(raw) as Map).map(
+      (k, v) => MapEntry(k as String, {
+        for (final d in v as List) (d as num).toInt(),
+      }),
+    );
+  }
+
+  void _savePlans() {
+    prefs.setString(
+      'planProgress',
+      jsonEncode(planDone.map((k, v) => MapEntry(k, v.toList()..sort()))),
+    );
+    notifyListeners();
+  }
+
+  Set<int> doneDays(String planId) => planDone[planId] ?? const {};
+
+  /// Sıradaki (tamamlanmamış ilk) gün; hepsi bittiyse null.
+  int? nextDay(String planId) {
+    final done = doneDays(planId);
+    for (var d = 1; d <= 28; d++) {
+      if (!done.contains(d)) return d;
+    }
+    return null;
+  }
+
+  void setDayDone(String planId, int day, bool done) {
+    final s = planDone.putIfAbsent(planId, () => <int>{});
+    done ? s.add(day) : s.remove(day);
+    _savePlans();
+  }
+
+  void resetPlan(String planId) {
+    planDone.remove(planId);
+    _savePlans();
+  }
+
+  /// Antrenman bitince çağrılır: plan günü programının en az %80'i
+  /// yapıldıysa o günü tamamlandı sayar.
+  void onWorkoutFinished(WorkoutProgram? program, int elapsedSec) {
+    if (program == null) return;
+    final pd = parsePlanDay(program.id);
+    if (pd == null) return;
+    if (elapsedSec < program.totalSec * 0.8) return;
+    setDayDone(pd.$1, pd.$2, true);
   }
 
   int importMany(Iterable<WorkoutProgram> incoming) {
@@ -984,6 +1039,7 @@ class WorkoutController extends ChangeNotifier {
       s = _snapshot();
       if (s != null) history.add(s);
     }
+    onFinished?.call(program, elapsed);
     _clearAutosave();
     lastFinished = s;
     state = RunState.idle;
@@ -995,6 +1051,9 @@ class WorkoutController extends ChangeNotifier {
   }
 
   WorkoutSession? lastFinished;
+
+  /// Antrenman bitince (kaydedilsin ya da kaydedilmesin) çağrılır.
+  void Function(WorkoutProgram? program, int elapsedSec)? onFinished;
 
   // ---------------- kurtarma ----------------
 

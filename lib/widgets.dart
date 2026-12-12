@@ -207,10 +207,15 @@ class _ProgramPainter extends CustomPainter {
     final total = p.totalSec;
     if (total == 0) return;
     final maxS = p.maxSpeed <= 0 ? 1 : p.maxSpeed;
+    // Eğim şeridi çubuğun 4 px üstüne çizilir; en yüksek çubukta grafiğin
+    // dışına taşmasın diye üstte o kadar boşluk bırak.
+    const ih = 3.0;
+    final headroom = p.segments.any((s) => s.incline > 0) ? ih + 1 : 0.0;
+    final barMax = size.height - headroom;
     var x = 0.0, t = 0;
     for (final s in p.segments) {
       final w = size.width * s.durationSec / total;
-      final h = size.height * (0.15 + 0.85 * s.speed / maxS);
+      final h = barMax * (0.15 + 0.85 * s.speed / maxS);
       final done = elapsed != null && t + s.durationSec <= elapsed!;
       final current =
           elapsed != null && elapsed! >= t && elapsed! < t + s.durationSec;
@@ -233,7 +238,6 @@ class _ProgramPainter extends CustomPainter {
         paint,
       );
       if (s.incline > 0) {
-        final ih = 3.0;
         canvas.drawRect(
           Rect.fromLTWH(
             x + 0.5,

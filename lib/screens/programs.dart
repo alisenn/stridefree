@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n.dart';
 import '../models.dart';
+import '../plans.dart';
 import '../state.dart';
 import '../widgets.dart';
 import 'workout.dart';
@@ -24,6 +25,8 @@ class ProgramsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
         children: [
+          _Header(tx('28 günlük planlar', '28-day plans')),
+          for (final plan in builtInPlans) _PlanCard(plan),
           if (store.custom.isNotEmpty) ...[
             _Header(tx('Programlarım', 'My programs')),
             for (final p in store.custom) _ProgramCard(p),
@@ -524,6 +527,264 @@ class _IntervalDialogState extends State<_IntervalDialog> {
           child: Text(tx('Ekle', 'Add')),
         ),
       ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 28 günlük planlar
+
+String _programLine(WorkoutProgram p) => tx(
+  '${(p.totalSec / 60).round()} dk · ~${p.estimatedKm.toStringAsFixed(1)} km',
+  '${(p.totalSec / 60).round()} min · ~${p.estimatedKm.toStringAsFixed(1)} km',
+);
+
+class _PlanCard extends StatelessWidget {
+  final TrainingPlan plan;
+  const _PlanCard(this.plan);
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<ProgramStore>();
+    final cs = Theme.of(context).colorScheme;
+    final done = store.doneDays(plan.id).length;
+    final next = store.nextDay(plan.id);
+    final today = next == null ? null : plan.days[next - 1];
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => PlanScreen(planId: plan.id)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      plan.name,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  Text(
+                    tx('$done/28 gün', '$done/28 days'),
+                    style: TextStyle(color: cs.onSurfaceVariant),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                plan.description,
+                style: TextStyle(color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: 12),
+              LinearProgressIndicator(
+                value: done / 28,
+                minHeight: 8,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              const SizedBox(height: 12),
+              if (next == null)
+                Row(
+                  children: [
+                    Icon(Icons.emoji_events, color: cs.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        tx('Plan tamamlandı!', 'Plan completed!'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => store.resetPlan(plan.id),
+                      child: Text(tx('Yeniden başla', 'Start over')),
+                    ),
+                  ],
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            today?.name ??
+                                tx('Gün $next · Dinlenme', 'Day $next · Rest'),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            today == null
+                                ? tx(
+                                    'Bugün dinlenin ya da hafif yürüyün.',
+                                    'Rest today or take an easy walk.',
+                                  )
+                                : _programLine(today),
+                            style: TextStyle(color: cs.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    today == null
+                        ? OutlinedButton.icon(
+                            icon: const Icon(Icons.check),
+                            label: Text(tx('Dinlendim', 'Done')),
+                            onPressed: () =>
+                                store.setDayDone(plan.id, next, true),
+                          )
+                        : FilledButton.icon(
+                            icon: const Icon(Icons.play_arrow_rounded),
+                            label: Text(tx('Başla', 'Start')),
+                            onPressed: () =>
+                                startWorkout(context, program: today),
+                          ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class PlanScreen extends StatelessWidget {
+  final String planId;
+  const PlanScreen({super.key, required this.planId});
+
+  @override
+  Widget build(BuildContext context) {
+    final plan = planById(planId)!;
+    final store = context.watch<ProgramStore>();
+    final cs = Theme.of(context).colorScheme;
+    final done = store.doneDays(plan.id);
+    final next = store.nextDay(plan.id);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(plan.name),
+        actions: [
+          PopupMenuButton<String>(
+            onSelected: (_) async {
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (c) => AlertDialog(
+                  title: Text(tx('Planı sıfırla?', 'Reset plan?')),
+                  content: Text(
+                    tx(
+                      'Tamamlanan günlerin işaretleri silinir. Antrenman geçmişiniz silinmez.',
+                      'Completed-day marks are cleared. Your workout history is kept.',
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(c, false),
+                      child: Text(tx('Vazgeç', 'Cancel')),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(c, true),
+                      child: Text(tx('Sıfırla', 'Reset')),
+                    ),
+                  ],
+                ),
+              );
+              if (ok == true) store.resetPlan(plan.id);
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'reset',
+                child: Text(tx('Planı sıfırla', 'Reset plan')),
+              ),
+            ],
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+        children: [
+          Text(plan.description, style: TextStyle(color: cs.onSurfaceVariant)),
+          const SizedBox(height: 12),
+          LinearProgressIndicator(
+            value: done.length / 28,
+            minHeight: 8,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tx(
+              '${done.length}/28 gün tamamlandı · ${plan.workoutDays} antrenman, ${28 - plan.workoutDays} dinlenme',
+              '${done.length}/28 days done · ${plan.workoutDays} workouts, ${28 - plan.workoutDays} rest days',
+            ),
+            style: TextStyle(color: cs.onSurfaceVariant),
+          ),
+          for (var w = 0; w < 4; w++) ...[
+            _Header(tx('${w + 1}. Hafta', 'Week ${w + 1}')),
+            for (var d = w * 7 + 1; d <= w * 7 + 7; d++)
+              _PlanDayTile(
+                plan: plan,
+                day: d,
+                done: done.contains(d),
+                isNext: d == next,
+              ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            tx(
+              'Bir antrenmanın en az %80\'ini yaptığınızda o gün otomatik işaretlenir. İşareti elle de değiştirebilirsiniz.',
+              'A day is ticked automatically once you finish at least 80% of its workout. You can also tick it by hand.',
+            ),
+            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlanDayTile extends StatelessWidget {
+  final TrainingPlan plan;
+  final int day;
+  final bool done, isNext;
+  const _PlanDayTile({
+    required this.plan,
+    required this.day,
+    required this.done,
+    required this.isNext,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final p = plan.days[day - 1];
+    final store = context.read<ProgramStore>();
+    return Card(
+      color: isNext ? cs.secondaryContainer : null,
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: done ? cs.primary : cs.surfaceContainerHighest,
+          foregroundColor: done ? cs.onPrimary : cs.onSurface,
+          child: done
+              ? const Icon(Icons.check)
+              : p == null
+              ? const Icon(Icons.bedtime_outlined, size: 20)
+              : Text('$day'),
+        ),
+        title: Text(p?.name ?? tx('Gün $day · Dinlenme', 'Day $day · Rest')),
+        subtitle: Text(
+          p == null ? tx('Dinlenme günü', 'Rest day') : _programLine(p),
+        ),
+        trailing: Checkbox(
+          value: done,
+          onChanged: (v) => store.setDayDone(plan.id, day, v ?? false),
+        ),
+        onTap: p == null
+            ? () => store.setDayDone(plan.id, day, !done)
+            : () => _showDetail(context, p),
+      ),
     );
   }
 }

@@ -158,7 +158,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
               final metrics = _Metrics(wc: wc, hr: hr, zone: zone);
               final controls = _Controls(wc: wc);
               return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
                   // ---- ilerleme ----
                   if (wc.program != null) ...[
