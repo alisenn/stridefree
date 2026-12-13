@@ -1,0 +1,5 @@
+• The program chart no longer spills over the text above it
+• A little space between the title and the chart on the workout screen
+• More reliable treadmill control: commands wait for the treadmill's confirmation and re-request control when needed
+• If a program starts at the treadmill's lowest speed, it's brought up to the target speed
+• Turn off the app's 3-second countdown if your treadmill counts down by itself

@@ -1,0 +1,5 @@
+• Program grafiği artık üstündeki yazıların üzerine taşmıyor
+• Antrenman ekranında grafik ile başlık arasına boşluk eklendi
+• Bant bağlantısı iyileştirildi: komutlar bandın onayını bekliyor, gerekirse kontrol izni yeniden isteniyor
+• Program başında bant düşük hızla başlarsa hedef hıza getiriliyor
+• Bandınız kendi geri sayımını yapıyorsa uygulamanın 3 sn geri sayımı kapatılabilir
