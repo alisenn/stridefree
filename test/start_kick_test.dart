@@ -30,6 +30,7 @@ class RecordingTreadmill extends Treadmill {
   Future<void> setSpeed(double kmh) async => speeds.add(kmh);
   @override
   Future<void> setIncline(double pct) async => inclines.add(pct);
+
   @override
   Future<void> disconnect() async {}
 }
@@ -54,30 +55,33 @@ void main() {
 
   void reported(double kmh) => dev.last = TreadmillData(speedKmh: kmh);
 
+  test('bant 1 km/s ile başlarsa hedef 3 ve 6 sn\'de gönderilir', () {
+    reported(1.0); // bant kendi en düşük hızıyla başladı
+    wc.debugKick(t0.add(const Duration(seconds: 1)));
+    expect(t.speeds, isEmpty, reason: '3 sn dolmadan tekrar gönderilmez');
+    wc.debugKick(t0.add(const Duration(seconds: 3)));
+    expect(t.speeds, [5.0]);
+    wc.debugKick(t0.add(const Duration(seconds: 4)));
+    expect(t.speeds, [5.0], reason: '3 sn aralıkla');
+    wc.debugKick(t0.add(const Duration(seconds: 6)));
+    expect(t.speeds, [5.0, 5.0]);
+  });
+
   test(
-    'bant geri sayımda komutu yok sayıp 1 km/s ile başlarsa 5 tekrar gönderilir',
+    'bant hedefi yankılasa bile 3 ve 6 sn\'de yeniden gönderilir, sonra durur',
     () {
-      reported(1.0); // bant kendi en düşük hızıyla başladı
-      wc.debugKick(t0.add(const Duration(seconds: 1)));
-      expect(t.speeds, isEmpty, reason: '3 sn dolmadan tekrar gönderilmez');
+      reported(4.9); // bant hedefi raporluyor ama gerçek hız farklı
       wc.debugKick(t0.add(const Duration(seconds: 3)));
-      expect(t.speeds, [5.0]);
+      expect(t.speeds, [5.0], reason: '3 sn: zorunlu gönderim');
       wc.debugKick(t0.add(const Duration(seconds: 4)));
       expect(t.speeds, [5.0], reason: '3 sn aralıkla');
       wc.debugKick(t0.add(const Duration(seconds: 6)));
-      expect(t.speeds, [5.0, 5.0]);
-    },
-  );
-
-  test(
-    'hedef hıza ulaşınca durur; sonra konsoldan yapılan değişikliğe karışmaz',
-    () {
-      reported(4.9);
-      wc.debugKick(t0.add(const Duration(seconds: 3)));
-      expect(t.speeds, isEmpty);
+      expect(t.speeds, [5.0, 5.0], reason: '6 sn: son zorunlu gönderim');
+      wc.debugKick(t0.add(const Duration(seconds: 7)));
+      expect(t.speeds, [5.0, 5.0], reason: 'pencere bitti, hedefte');
       reported(2.0); // kullanıcı konsoldan yavaşlattı
-      wc.debugKick(t0.add(const Duration(seconds: 6)));
-      expect(t.speeds, isEmpty);
+      wc.debugKick(t0.add(const Duration(seconds: 10)));
+      expect(t.speeds, [5.0, 5.0]);
     },
   );
 
@@ -106,7 +110,7 @@ void main() {
     wc.targetIncline = 5;
     dev.last = const TreadmillData(speedKmh: 5.0, inclinePct: 0);
     wc.debugKick(t0.add(const Duration(seconds: 3)));
-    expect(t.speeds, isEmpty);
+    expect(t.speeds, [5.0], reason: 'hız da zorla gönderilir');
     expect(t.inclines, [5]);
   });
 }

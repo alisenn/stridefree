@@ -476,6 +476,11 @@ class WorkoutController extends ChangeNotifier {
   DateTime? _kickUntil;
   DateTime? _lastKick;
 
+  /// Başla/Devam anı. İlk 6 sn boyunca hız/eğim, bant hedefi raporlasa bile
+  /// yeniden gönderilir: bazı bantlar sayaç bitmeden hedefi yankılar ama
+  /// motoru ancak birkaç saniye sonra hedefe getirir.
+  DateTime? _kickFrom;
+
   Timer? _timer;
   StreamSubscription? _dataSub;
   int? _lastDeviceDist;
@@ -613,6 +618,7 @@ class WorkoutController extends ChangeNotifier {
     pausedByDisconnect = false;
     beltNotMoving = false;
     _kickUntil = null;
+    _kickFrom = null;
   }
 
   Future<void> _startRunning() async {
@@ -627,7 +633,7 @@ class WorkoutController extends ChangeNotifier {
     state = RunState.running;
     dev.keepAlive = true;
     WorkoutBackground.start(title, tx('Antrenman başladı', 'Workout started'));
-    _armKick();
+    _armKick(force: true);
     await t.start();
     if (program != null) {
       _applySegment(0);
@@ -842,8 +848,9 @@ class WorkoutController extends ChangeNotifier {
     setIncline(s.incline);
   }
 
-  void _armKick([DateTime? at]) {
+  void _armKick({DateTime? at, bool force = false}) {
     final now = at ?? DateTime.now();
+    _kickFrom = force ? now : null;
     _kickUntil = now.add(const Duration(seconds: 20));
     _lastKick = now;
     beltNotMoving = false;
@@ -851,7 +858,8 @@ class WorkoutController extends ChangeNotifier {
 
   /// Testler için: hız/eğim tekrar penceresini [at] anında aç ve adımla.
   @visibleForTesting
-  void debugArmKick(DateTime at) => _armKick(at);
+  void debugArmKick(DateTime at, {bool force = true}) =>
+      _armKick(at: at, force: force);
   @visibleForTesting
   void debugKick(DateTime now) => _kickIfStalled(now);
 
@@ -866,21 +874,24 @@ class WorkoutController extends ChangeNotifier {
     final until = _kickUntil;
     if (until == null || t == null || targetSpeed <= 0) return;
 
+    // İlk 6 sn: bant hedefi yankılasa bile komutu yeniden gönder.
+    final forcing =
+        _kickFrom != null && now.difference(_kickFrom!).inSeconds <= 6;
     final reportedIncline = dev.last.inclinePct;
     final speedOk = (speed - targetSpeed).abs() <= 0.3;
     final inclineOk =
         !t.supportsIncline ||
         reportedIncline == null ||
         (reportedIncline - targetIncline).abs() <= 0.5;
-    if (speedOk && inclineOk) {
+    if (speedOk && inclineOk && !forcing) {
       _kickUntil = null;
       return;
     }
     if (now.isBefore(until)) {
       if (t.controllable && now.difference(_lastKick ?? now).inSeconds >= 3) {
         _lastKick = now;
-        if (!speedOk) t.setSpeed(targetSpeed);
-        if (!inclineOk) t.setIncline(targetIncline);
+        if (!speedOk || forcing) t.setSpeed(targetSpeed);
+        if (!inclineOk || forcing) t.setIncline(targetIncline);
       }
     } else {
       if (speed < 0.5) beltNotMoving = true;
@@ -928,7 +939,7 @@ class WorkoutController extends ChangeNotifier {
       pausedByDisconnect = false;
       state = RunState.running;
       _resumeClock();
-      _armKick();
+      _armKick(force: true);
       notifyListeners();
       await t.start();
       await t.setSpeed(targetSpeed);
