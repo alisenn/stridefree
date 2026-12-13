@@ -1,4 +1,4 @@
-// Profil ve ayarlar.
+// Profile and settings.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 

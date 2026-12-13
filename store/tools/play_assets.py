@@ -1,10 +1,10 @@
-"""Google Play mağaza görsellerini üretir (store/play/).
+"""Generates the Google Play store graphics (store/play/).
 
-- icon-512.png          : 512x512 uygulama simgesi
-- feature-graphic.png   : 1024x500 tanıtım görseli
-- screenshots/*.png     : iOS ekran görüntülerinden 9:16 (1080x1920) telefon görselleri
+- icon-512.png          : 512x512 app icon
+- feature-graphic.png   : 1024x500 feature graphic
+- screenshots/*.png     : 9:16 (1080x1920) phone screenshots made from the iOS screenshots
 
-Kullanım: python store/tools/play_assets.py
+Usage: python store/tools/play_assets.py
 """
 from pathlib import Path
 
@@ -30,7 +30,7 @@ def icon():
 def feature_graphic():
     w, h = 1024, 500
     img = Image.new("RGB", (w, h), BG)
-    # Yumuşak yeşil parıltı
+    # Soft green glow
     glow = Image.new("RGB", (w, h), BG)
     d = ImageDraw.Draw(glow)
     d.ellipse((-150, -120, 520, 620), fill=(40, 58, 22))
@@ -60,14 +60,14 @@ def screenshots():
     dst.mkdir(parents=True, exist_ok=True)
     for src in sorted(SHOTS.glob("*.png")):
         im = Image.open(src).convert("RGB")
-        # iOS durum çubuğunu / çentiği kes (Android mağazasında iPhone arayüzü görünmesin)
+        # Crop the iOS status bar / notch (so no iPhone UI shows up in the Android store)
         im = im.crop((0, 175, im.width, im.height))
-        # Play telefon ekran görüntüleri tam 9:16 olmalı
+        # Play phone screenshots must be exactly 9:16
         tw, th = 1080, 1920
         scale = th / im.height
         nw = round(im.width * scale)
         im = im.resize((nw, th), Image.LANCZOS)
-        # Yan boşlukları kenar sütunlarını uzatarak doldur (alt bar vb. kesintisiz görünsün)
+        # Fill the side gaps by stretching the edge columns (so the bottom bar etc. looks seamless)
         x0 = (tw - nw) // 2
         canvas = Image.new("RGB", (tw, th))
         canvas.paste(im.crop((0, 0, 1, th)).resize((x0, th)), (0, 0))

@@ -1,4 +1,4 @@
-// Ortak görsel bileşenler: metrik kutuları, artı/eksi kontrol, grafikler.
+// Shared visual components: metric tiles, plus/minus control, charts.
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
@@ -6,12 +6,12 @@ import 'l10n.dart';
 import 'models.dart';
 
 const zoneColors = [
-  Color(0xFF616161), // veri yok
-  Color(0xFF64B5F6), // 1 ısınma
-  Color(0xFF4DB6AC), // 2 yağ yakımı
-  Color(0xFFFFD54F), // 3 aerobik
-  Color(0xFFFF8A65), // 4 anaerobik
-  Color(0xFFE57373), // 5 maksimum
+  Color(0xFF616161), // no data
+  Color(0xFF64B5F6), // 1 warm-up
+  Color(0xFF4DB6AC), // 2 fat burn
+  Color(0xFFFFD54F), // 3 aerobic
+  Color(0xFFFF8A65), // 4 anaerobic
+  Color(0xFFE57373), // 5 maximum
 ];
 List<String> get zoneNames => isEn
     ? const ['—', 'Warm-up', 'Fat burn', 'Aerobic', 'Anaerobic', 'Maximum']
@@ -61,7 +61,7 @@ class MetricTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          // Flexible: kutu yüksekliği sabit (grid), büyük yazı boyutunda taşmak yerine küçülür.
+          // Flexible: tile height is fixed (grid), so large text scales down instead of overflowing.
           Flexible(
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -96,7 +96,7 @@ class MetricTile extends StatelessWidget {
   }
 }
 
-/// – değer + kontrolü
+/// – value + control
 class AdjustControl extends StatelessWidget {
   final String label;
   final String value;
@@ -164,7 +164,7 @@ class AdjustControl extends StatelessWidget {
   }
 }
 
-/// Programın segment profilini çizer: genişlik = süre, yükseklik = hız.
+/// Draws the program's segment profile: width = duration, height = speed.
 class ProgramChart extends StatelessWidget {
   final WorkoutProgram program;
   final int? elapsedSec;
@@ -207,8 +207,8 @@ class _ProgramPainter extends CustomPainter {
     final total = p.totalSec;
     if (total == 0) return;
     final maxS = p.maxSpeed <= 0 ? 1 : p.maxSpeed;
-    // Eğim şeridi çubuğun 4 px üstüne çizilir; en yüksek çubukta grafiğin
-    // dışına taşmasın diye üstte o kadar boşluk bırak.
+    // The incline strip is drawn 4 px above the bar; leave that much room at
+    // the top so it doesn't overflow the chart on the tallest bar.
     const ih = 3.0;
     final headroom = p.segments.any((s) => s.incline > 0) ? ih + 1 : 0.0;
     final barMax = size.height - headroom;
@@ -271,9 +271,9 @@ class _ProgramPainter extends CustomPainter {
       old.elapsed != elapsed || old.p != p;
 }
 
-/// 5 sn aralıklı örneklerden çizgi grafik
-/// Uzun antrenmanlarda grafiği okunur kılmak için örnekleri en fazla [maxPoints]
-/// noktaya ortalayarak indirir (0 = veri yok, ortalamaya katılmaz).
+/// Line chart from samples taken every 5 s.
+/// To keep long workouts readable, averages the samples down to at most
+/// [maxPoints] points (0 = no data, excluded from the average).
 List<FlSpot> _downsample(List<double> v, int maxPoints) {
   if (v.length <= maxPoints) {
     return [for (var i = 0; i < v.length; i++) FlSpot(i.toDouble(), v[i])];
@@ -321,7 +321,7 @@ class SampleLineChart extends StatelessWidget {
       );
     }
     final maxY = values.reduce((a, b) => a > b ? a : b);
-    // Eksen etiketleri tam sayı ve tekrarsız olsun: aralığı yuvarla, tepeyi aralığın katına çek.
+    // Keep axis labels whole and unique: round the step, snap the top to a multiple of it.
     final raw = maxY * 1.15 + 1;
     final step = _niceStep(raw / 4);
     final top = (raw / step).ceil() * step;
@@ -410,7 +410,7 @@ class SampleLineChart extends StatelessWidget {
   }
 }
 
-/// 1, 2, 5, 10, 20, 50… dizisinden [x]'e eşit ya da büyük ilk tam sayı adım.
+/// The first whole step in 1, 2, 5, 10, 20, 50… that is greater than or equal to [x].
 double _niceStep(double x) {
   if (x <= 1) return 1;
   var mag = 1.0;
@@ -423,11 +423,11 @@ double _niceStep(double x) {
   return 10 * mag;
 }
 
-/// Dönem grafiği: her çubuk bir gün / ay / yıl.
+/// Period chart: each bar is a day / month / year.
 class PeriodBarChart extends StatelessWidget {
   final List<double> values;
   final List<String> labels;
-  final int highlight; // bugünün çubuğu (-1 yok)
+  final int highlight; // today's bar (-1 = none)
   final String Function(double) format;
 
   const PeriodBarChart({
@@ -444,7 +444,7 @@ class PeriodBarChart extends StatelessWidget {
     final n = values.length;
     final maxY = values.fold(0.0, (a, b) => b > a ? b : a);
     final top = maxY <= 0 ? 1.0 : maxY * 1.2;
-    // Çok çubuk varsa etiketleri seyrelt (ay görünümünde 1, 5, 10, ...)
+    // Thin out labels when there are many bars (1, 5, 10, ... in month view)
     final every = n > 20 ? 5 : (n > 12 ? 2 : 1);
     return LayoutBuilder(
       builder: (context, c) {

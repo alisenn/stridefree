@@ -1,4 +1,4 @@
-// Başka uygulamalardan içe aktarma + yedekleme ekranı.
+// Import from other apps + backup screen.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -92,7 +92,7 @@ class _ImportScreenState extends State<ImportScreen> {
         .whereType<Map<String, dynamic>>()
         .firstOrNull;
 
-    // Apple Sağlık: hangi uygulamaların kayıtları alınsın?
+    // Apple Health: which apps' records should be imported?
     final selected = sources.keys.toSet();
 
     final ok = await showDialog<bool>(
@@ -377,7 +377,7 @@ class _ImportScreenState extends State<ImportScreen> {
   }
 }
 
-/// Antrenman detayında: Strava / Garmin'e yüklemek için TCX kaydet.
+/// In workout details: save a TCX file for uploading to Strava / Garmin.
 void exportSessionTcx(BuildContext context, WorkoutSession s) {
   final t = s.start;
   saveTextFile(

@@ -1,21 +1,21 @@
-"""iOS derlemesini App Store Connect'e yükler ve App Store sürümünü hazırlar (play_upload.py'nin iOS karşılığı).
+"""Uploads the iOS build to App Store Connect and prepares the App Store version (iOS counterpart of play_upload.py).
 
-Kullanım (yalnızca macOS + Xcode):
-    python3 store/tools/appstore_upload.py --build            # derle, yükle, sürümü hazırla (gönderme)
-    python3 store/tools/appstore_upload.py --build --commit   # ... ve Apple incelemesine gönder
-    python3 store/tools/appstore_upload.py --commit           # zaten yüklü derlemeyi kullan, sadece gönder
+Usage (macOS + Xcode only):
+    python3 store/tools/appstore_upload.py --build            # build, upload, prepare the version (no submit)
+    python3 store/tools/appstore_upload.py --build --commit   # ... and submit for Apple review
+    python3 store/tools/appstore_upload.py --commit           # use the already uploaded build, just submit
 
-Ne yapar:
-  1. --build: flutter build ios + xcodebuild archive + App Store Connect'e yükleme
-     (imzalama otomatik, API anahtarıyla; Xcode'da oturum açmak gerekmez)
-  2. pubspec.yaml'daki sürüm/derleme numarasının Apple'da işlenmesini bekler (TestFlight'a da düşer)
-  3. App Store sürümünü bulur ya da oluşturur, "Bu sürümdeki yenilikler" metnini
-     store/release-notes/<sürüm>/<dil>.txt dosyalarından doldurur ve derlemeyi bağlar
-  4. --commit: incelemeye gönderir (onaylanınca otomatik yayınlanır)
---commit olmadan hiçbir şey incelemeye gitmez.
+What it does:
+  1. --build: flutter build ios + xcodebuild archive + upload to App Store Connect
+     (automatic signing with the API key; no Xcode sign-in needed)
+  2. Waits for Apple to process the version/build number from pubspec.yaml (it also lands in TestFlight)
+  3. Finds or creates the App Store version, fills in "What's New in This Version" from
+     store/release-notes/<version>/<locale>.txt and attaches the build
+  4. --commit: submits for review (released automatically once approved)
+Nothing goes to review without --commit.
 
-Kimlik: asc.py ile aynı (ASC_KEY_ID/ASC_ISSUER_ID ya da ~/stridefree-keys/appstore.json,
-anahtar ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8).
+Credentials: same as asc.py (ASC_KEY_ID/ASC_ISSUER_ID or ~/stridefree-keys/appstore.json,
+key at ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8).
 """
 import argparse
 import os
@@ -54,18 +54,18 @@ def call(method, path, body=None, what=""):
 def pubspec_version():
     m = re.search(r"^version:\s*([\d.]+)\+(\d+)", (ROOT / "pubspec.yaml").read_text(), re.M)
     if not m:
-        die("pubspec.yaml'da 'version: x.y.z+n' bulunamadı")
+        die("'version: x.y.z+n' not found in pubspec.yaml")
     return m.group(1), m.group(2)
 
 
 def release_notes(version):
-    """{'tr': ..., 'en': ...} — dosya adı tr-TR.txt / en-US.txt, dil önekiyle eşleşir."""
+    """{'tr': ..., 'en': ...} — file names tr-TR.txt / en-US.txt, matched by language prefix."""
     d = ROOT / "store" / "release-notes" / version
     out = {}
     for f in sorted(d.glob("*.txt")) if d.exists() else []:
         text = f.read_text(encoding="utf-8").strip()
         if len(text) > 4000:
-            die(f"{f.name} 4000 karakteri aşıyor")
+            die(f"{f.name} exceeds 4000 characters")
         out[f.stem.split("-")[0].lower()] = text
     return out
 
@@ -102,7 +102,7 @@ def build_and_upload():
 """)
         run(["xcodebuild", "-exportArchive", "-archivePath", str(ARCHIVE), "-exportOptionsPlist", str(opts),
              "-exportPath", str(Path(tmp) / "export"), *auth])
-    print("✓ yüklendi")
+    print("✓ uploaded")
 
 
 def find_build(version, number, wait):
@@ -110,17 +110,17 @@ def find_build(version, number, wait):
          f"&filter[preReleaseVersion.version]={version}&fields[builds]=processingState,version")
     deadline = time.time() + (45 * 60 if wait else 0)
     while True:
-        data = call("GET", q, what="derleme sorgusu")["data"]
+        data = call("GET", q, what="build query")["data"]
         state = data[0]["attributes"]["processingState"] if data else None
         if state == "VALID":
-            print(f"✓ derleme {version} ({number}) işlendi")
+            print(f"✓ build {version} ({number}) processed")
             return data[0]["id"]
         if state in ("FAILED", "INVALID"):
-            die(f"derleme {version} ({number}) Apple'da reddedildi: {state} (e-postanıza bakın)")
+            die(f"build {version} ({number}) rejected by Apple: {state} (check your email)")
         if time.time() > deadline:
-            die(f"derleme {version} ({number}) bulunamadı/işlenmedi (durum: {state or 'yok'}). "
-                "--build ile yükleyin ya da biraz sonra tekrar deneyin")
-        print(f"  … Apple derlemeyi işliyor ({state or 'henüz görünmüyor'}), 30 sn sonra tekrar")
+            die(f"build {version} ({number}) not found/not processed (state: {state or 'none'}). "
+                "Upload it with --build or try again later")
+        print(f"  … Apple is processing the build ({state or 'not visible yet'}), retrying in 30 s")
         time.sleep(30)
 
 
@@ -131,27 +131,27 @@ def prepare_version(version):
         a = v["attributes"]
         if a["versionString"] == version:
             if a["appStoreState"] in IN_FLIGHT | {"READY_FOR_SALE"}:
-                die(f"{version} zaten '{a['appStoreState']}' durumunda; pubspec.yaml'da sürümü yükseltin")
-            print(f"• App Store sürümü {version} mevcut ({a['appStoreState']})")
+                die(f"{version} is already '{a['appStoreState']}'; bump the version in pubspec.yaml")
+            print(f"• App Store version {version} exists ({a['appStoreState']})")
             return v["id"]
     busy = [v["attributes"] for v in versions if v["attributes"]["appStoreState"] in IN_FLIGHT]
     if busy:
         b = busy[0]
-        die(f"{b['versionString']} hâlâ '{b['appStoreState']}' durumunda; Apple aynı anda tek sürüm alır. "
-            "Derleme TestFlight'ta hazır; o sürüm yayınlanınca bu komutu tekrar çalıştırın")
+        die(f"{b['versionString']} is still '{b['appStoreState']}'; Apple accepts only one version at a time. "
+            "The build is ready in TestFlight; run this command again once that version is released")
     editable = [v for v in versions if v["attributes"]["appStoreState"] in EDITABLE]
     if editable:
         vid = editable[0]["id"]
         call("PATCH", f"/v1/appStoreVersions/{vid}",
              {"data": {"type": "appStoreVersions", "id": vid, "attributes": {"versionString": version}}},
-             "sürüm numarası güncellenemedi")
-        print(f"• hazırlıktaki sürüm {version} olarak yeniden adlandırıldı")
+             "could not update version number")
+        print(f"• version in preparation renamed to {version}")
         return vid
     js = call("POST", "/v1/appStoreVersions", {"data": {
         "type": "appStoreVersions",
         "attributes": {"platform": "IOS", "versionString": version, "releaseType": "AFTER_APPROVAL"},
-        "relationships": {"app": {"data": {"type": "apps", "id": APP_ID}}}}}, "sürüm oluşturulamadı")
-    print(f"• App Store sürümü {version} oluşturuldu")
+        "relationships": {"app": {"data": {"type": "apps", "id": APP_ID}}}}}, "could not create version")
+    print(f"• App Store version {version} created")
     return js["data"]["id"]
 
 
@@ -168,16 +168,16 @@ def set_whats_new(version_id, notes):
         if st < 300:
             done.append(loc["attributes"]["locale"])
         elif "whatsNew" in str(js):
-            print("• ilk sürümde 'yenilikler' metni girilemez, atlandı")
+            print("• 'What's New' can't be set on the first version, skipped")
         else:
-            die(f"yenilikler metni yazılamadı: {js}")
-    print(f"• yenilikler: {done or 'yok'}")
+            die(f"could not write 'What's New' text: {js}")
+    print(f"• what's new: {done or 'none'}")
 
 
 def attach_build(version_id, build_id):
     call("PATCH", f"/v1/appStoreVersions/{version_id}/relationships/build",
-         {"data": {"type": "builds", "id": build_id}}, "derleme sürüme bağlanamadı")
-    print("✓ derleme sürüme bağlandı")
+         {"data": {"type": "builds", "id": build_id}}, "could not attach build to version")
+    print("✓ build attached to version")
 
 
 def submit(version_id):
@@ -188,7 +188,7 @@ def submit(version_id):
     else:
         sub = call("POST", "/v1/reviewSubmissions", {"data": {
             "type": "reviewSubmissions", "attributes": {"platform": "IOS"},
-            "relationships": {"app": {"data": {"type": "apps", "id": APP_ID}}}}}, "inceleme oluşturulamadı")["data"]["id"]
+            "relationships": {"app": {"data": {"type": "apps", "id": APP_ID}}}}}, "could not create review submission")["data"]["id"]
     items = call("GET", f"/v1/reviewSubmissions/{sub}/items?include=appStoreVersion")["data"]
     has = any((i["relationships"].get("appStoreVersion", {}).get("data") or {}).get("id") == version_id
               for i in items)
@@ -197,39 +197,39 @@ def submit(version_id):
             "type": "reviewSubmissionItems",
             "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub}},
                               "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version_id}}}}},
-             "sürüm incelemeye eklenemedi")
-    # Reddedilmiş bir incelemeye yeniden gönderirken öğeler "çözüldü" işaretlenmeli
-    # (App Store Connect'teki "Update Review" düğmesinin yaptığı).
+             "could not add version to review submission")
+    # When resubmitting a rejected review, items must be marked "resolved"
+    # (what the "Update Review" button in App Store Connect does).
     for i in call("GET", f"/v1/reviewSubmissions/{sub}/items")["data"]:
         if i["attributes"].get("state") == "REJECTED":
             call("PATCH", f"/v1/reviewSubmissionItems/{i['id']}", {"data": {
                 "type": "reviewSubmissionItems", "id": i["id"], "attributes": {"resolved": True}}},
-                 "reddedilen öğe çözüldü işaretlenemedi")
-            print("• reddedilen inceleme öğesi 'çözüldü' işaretlendi")
-    # Derleme yeni bağlandıysa Apple birkaç dakika "hazır değil" diyebilir.
+                 "could not mark rejected item as resolved")
+            print("• rejected review item marked 'resolved'")
+    # If the build was just attached, Apple may report "not ready" for a few minutes.
     for attempt in range(20):
         st, js = asc.call("PATCH", f"/v1/reviewSubmissions/{sub}", {"data": {
             "type": "reviewSubmissions", "id": sub, "attributes": {"submitted": True}}})
         if st < 300:
-            print(f"✓ Apple incelemesine gönderildi ({js['data']['attributes']['state']}); "
-                  "onaylanınca otomatik yayınlanır")
+            print(f"✓ submitted for Apple review ({js['data']['attributes']['state']}); "
+                  "released automatically once approved")
             return
         text = str(js)
         if "not ready to be submitted yet" not in text:
-            die(f"gönderilemedi: HTTP {st} {text[:1500]}")
-        print("  … sürüm henüz gönderilmeye hazır değil, 30 sn sonra tekrar")
+            die(f"could not submit: HTTP {st} {text[:1500]}")
+        print("  … version not ready to submit yet, retrying in 30 s")
         time.sleep(30)
-    die("sürüm 10 dk içinde gönderilmeye hazır olmadı; App Store Connect'te eksik bilgi olabilir")
+    die("version did not become ready to submit within 10 min; App Store Connect may be missing some info")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--build", action="store_true", help="derle ve App Store Connect'e yükle")
-    ap.add_argument("--commit", action="store_true", help="Apple incelemesine gönder")
+    ap.add_argument("--build", action="store_true", help="build and upload to App Store Connect")
+    ap.add_argument("--commit", action="store_true", help="submit for Apple review")
     a = ap.parse_args()
 
     if not os.path.exists(asc.KEY_PATH):
-        die(f"API anahtarı yok: {asc.KEY_PATH}")
+        die(f"API key not found: {asc.KEY_PATH}")
     version, number = pubspec_version()
     print(f"• StrideFree {version} ({number})")
     if a.build:
@@ -241,7 +241,7 @@ def main():
     if a.commit:
         submit(version_id)
     else:
-        print("• --commit verilmedi: sürüm hazır ama incelemeye gönderilmedi")
+        print("• --commit not given: version is ready but was not submitted for review")
 
 
 if __name__ == "__main__":

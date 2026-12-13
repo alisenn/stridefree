@@ -1,11 +1,11 @@
-// FitShow özel Bluetooth protokolü (FTMS desteklemeyen FitShow modüllü bantlar).
+// Proprietary FitShow Bluetooth protocol (treadmills with FitShow modules that lack FTMS).
 //
-// Paket:   0x02 | payload... | XOR(payload) | 0x03
-// Servis:  0xFFF0 (yazma 0xFFF2, bildirim 0xFFF1) — bazı modellerde 0xFFE0 (0xFFE1 / 0xFFE4)
-// Uygulama bant durumunu ~0.5 sn'de bir sorgular (0x51); bant hız/eğim/süre/nabız ile yanıt verir.
+// Packet:  0x02 | payload... | XOR(payload) | 0x03
+// Service: 0xFFF0 (write 0xFFF2, notify 0xFFF1) — on some models 0xFFE0 (0xFFE1 / 0xFFE4)
+// The app polls treadmill status every ~0.5 s (0x51); it replies with speed/incline/time/heart rate.
 //
-// Protokol bilgileri topluluk tarafından belgelenmiş davranışa dayanır; kod bu proje için
-// sıfırdan yazılmıştır.
+// Protocol details are based on community-documented behavior; the code was written
+// from scratch for this project.
 import 'dart:async';
 import 'dart:collection';
 
@@ -16,24 +16,24 @@ import 'devices.dart';
 import 'l10n.dart';
 import 'models.dart';
 
-// Komut grupları
+// Command groups
 const fsInfo = 0x50;
 const fsStatus = 0x51;
 const fsControl = 0x53;
 
-// fsInfo alt komutları
+// fsInfo subcommands
 const fsInfoModel = 0x00;
 const fsInfoSpeed = 0x02;
 const fsInfoIncline = 0x03;
 
-// fsControl alt komutları
+// fsControl subcommands
 const fsCtrlUser = 0x00;
 const fsCtrlStart = 0x01;
 const fsCtrlTarget = 0x02;
 const fsCtrlStop = 0x03;
 const fsCtrlPause = 0x06;
 
-// Bant durumları
+// Treadmill states
 const fsStateNormal = 0;
 const fsStateEnd = 1;
 const fsStateStarting = 2;
@@ -47,7 +47,7 @@ final fitshowServices = [Guid('FFF0'), Guid('FFE0')];
 final _writeChars = [Guid('FFF2'), Guid('FFE1')];
 final _notifyChars = [Guid('FFF1'), Guid('FFE4')];
 
-/// Bir payload'u FitShow çerçevesine sarar.
+/// Wraps a payload in a FitShow frame.
 List<int> fsFrame(List<int> payload) {
   var x = 0;
   for (final b in payload) {
@@ -56,7 +56,7 @@ List<int> fsFrame(List<int> payload) {
   return [0x02, ...payload.map((b) => b & 0xFF), x & 0xFF, 0x03];
 }
 
-/// Geçerli bir çerçeveyse payload'u döndürür, değilse null.
+/// Returns the payload if the frame is valid, otherwise null.
 List<int>? fsUnframe(List<int> data) {
   if (data.length < 4 || data.first != 0x02 || data.last != 0x03) return null;
   final payload = data.sublist(1, data.length - 2);
@@ -89,7 +89,7 @@ class FitShowStatus {
   });
 }
 
-/// 0x51 durum yanıtını çözer. [speedFactor] mil→km dönüşümü için (1 veya 1.609).
+/// Decodes the 0x51 status response. [speedFactor] converts miles→km (1 or 1.609).
 FitShowStatus? parseFitShowStatus(List<int> p, {double speedFactor = 1}) {
   if (p.length < 2 || p[0] != fsStatus) return null;
   final state = p[1];
@@ -111,7 +111,7 @@ FitShowStatus? parseFitShowStatus(List<int> p, {double speedFactor = 1}) {
 
 class FitShowTreadmill extends Treadmill {
   final BluetoothDevice device;
-  final double speedFactor; // bant mil gönderiyorsa 1.609
+  final double speedFactor; // 1.609 if the treadmill reports miles
   late BluetoothCharacteristic _tx;
   late BluetoothCharacteristic _rx;
   final _data = StreamController<TreadmillData>.broadcast();
@@ -137,7 +137,7 @@ class FitShowTreadmill extends Treadmill {
   @override
   Stream<bool> get connection => _conn.stream;
 
-  /// Zaten bağlı ve servisleri keşfedilmiş cihaz üzerinde kurulur.
+  /// Built on a device that is already connected with services discovered.
   static Future<FitShowTreadmill?> tryAttach(
     BluetoothDevice device,
     List<BluetoothService> services, {
@@ -161,7 +161,7 @@ class FitShowTreadmill extends Treadmill {
   }
 
   Future<void> _setup({required int age, required double weightKg}) async {
-    maxSpeed = 12; // bant bildirene kadar güvenli varsayılan
+    maxSpeed = 12; // safe default until the treadmill reports it
     minSpeed = 1;
     maxIncline = 0;
     supportsIncline = false;
@@ -198,7 +198,7 @@ class FitShowTreadmill extends Treadmill {
     _send([fsInfo, fsInfoSpeed]);
     _send([fsInfo, fsInfoIncline]);
 
-    // Kuyruktaki komutları gönder; boşsa durumu sorgula.
+    // Send queued commands; if the queue is empty, poll status.
     _pump = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
   }
 
@@ -226,7 +226,7 @@ class FitShowTreadmill extends Treadmill {
   }
 
   void _send(List<int> payload) {
-    // Aynı türden bekleyen hedef komutu varsa yenisiyle değiştir (sürekli bip sesini önler).
+    // Replace a pending target command of the same type with the new one (avoids constant beeping).
     if (payload.length >= 2 &&
         payload[0] == fsControl &&
         payload[1] == fsCtrlTarget) {
@@ -256,7 +256,7 @@ class FitShowTreadmill extends Treadmill {
     final st = parseFitShowStatus(p, speedFactor: speedFactor);
     if (st == null) return;
     state = st.state;
-    // Bant geri sayımdayken hız komutlarını yok sayar; RUNNING olunca hedefi uygula.
+    // The treadmill ignores speed commands during countdown; apply the target once RUNNING.
     if (state == fsStateRunning && _pendingTarget) {
       _pendingTarget = false;
       _sendTarget();
@@ -267,7 +267,7 @@ class FitShowTreadmill extends Treadmill {
         inclinePct: st.incline,
         heartRate: st.heartRate > 0 ? st.heartRate : null,
         elapsedS: st.elapsedS,
-        // Bazı modüller adım saymaz ve hep 0 gönderir; o zaman tahmin kullanılır.
+        // Some modules don't count steps and always send 0; an estimate is used then.
         steps: st.steps > 0 ? st.steps : null,
       ),
     );

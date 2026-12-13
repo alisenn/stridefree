@@ -1,4 +1,4 @@
-// Ana ekran: cihaz bağlantısı, haftalık hedef, hızlı başlat.
+// Home screen: device connection, weekly goal, quick start.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -67,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 16),
 
-            // ------- Haftalık hedef -------
+            // ------- Weekly goal -------
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -140,7 +140,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 12),
 
-            // ------- Cihazlar -------
+            // ------- Devices -------
             _DeviceCard(dev: dev),
             if (dev.error != null)
               Padding(
@@ -149,7 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             const SizedBox(height: 20),
 
-            // ------- Hızlı başlat -------
+            // ------- Quick start -------
             Text(
               tx('Hızlı başlat', 'Quick start'),
               style: Theme.of(context).textTheme.titleMedium,

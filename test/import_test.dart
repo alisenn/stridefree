@@ -6,8 +6,8 @@ import 'package:stride_free/importer.dart';
 import 'package:stride_free/models.dart';
 
 void main() {
-  group('FitShow protokolü', () {
-    test('çerçeve + XOR sağlaması', () {
+  group('FitShow protocol', () {
+    test('frame + XOR checksum', () {
       final f = fsFrame([0x53, 0x02, 80, 3]);
       expect(f.first, 0x02);
       expect(f.last, 0x03);
@@ -17,8 +17,8 @@ void main() {
       expect(fsUnframe(bad), isNull);
     });
 
-    test('koşarken durum paketi', () {
-      // 0x51, RUNNING, hız 85 (8.5), eğim 2, süre 600 sn, mesafe, kcal 120, adım 900, nabız 140, ?
+    test('status packet while running', () {
+      // 0x51, RUNNING, speed 85 (8.5), incline 2, time 600 s, distance, kcal 120, steps 900, heart rate 140, ?
       final p = [0x51, 3, 85, 2, 0x58, 0x02, 0, 0, 120, 0, 0x84, 0x03, 140, 0];
       final st = parseFitShowStatus(p)!;
       expect(st.state, fsStateRunning);
@@ -30,7 +30,7 @@ void main() {
       expect(st.heartRate, 140);
     });
 
-    test('geri sayım ve mil dönüşümü', () {
+    test('countdown and mile conversion', () {
       expect(parseFitShowStatus([0x51, 2, 3])!.countdown, 3);
       final st = parseFitShowStatus([
         0x51,
@@ -52,7 +52,7 @@ void main() {
     });
   });
 
-  group('İçe aktarma', () {
+  group('Import', () {
     test('Strava activities.csv', () {
       const csv =
           'Activity ID,Activity Date,Activity Name,Activity Type,Elapsed Time,Distance,Max Heart Rate,Elapsed Time,Distance,Calories\n'
@@ -68,7 +68,7 @@ void main() {
       expect(s.start.toUtc(), DateTime.utc(2023, 11, 5, 7, 45, 12));
     });
 
-    test('Türkçe basit CSV', () {
+    test('Simple Turkish CSV', () {
       const csv = 'tarih;süre;mesafe;kalori\n05.11.2025 07:30;32:10;5,2;310\n';
       final r = parseImportFile('kosular.csv', utf8.encode(csv));
       expect(r.sessions.single.durationSec, 32 * 60 + 10);
@@ -76,7 +76,7 @@ void main() {
       expect(r.sessions.single.start, DateTime(2025, 11, 5, 7, 30));
     });
 
-    test('Apple Sağlık export.xml (yeni ve eski biçim)', () {
+    test('Apple Health export.xml (new and old format)', () {
       const xml = '''<?xml version="1.0"?>
 <HealthData locale="tr_TR">
  <Workout workoutActivityType="HKWorkoutActivityTypeRunning" duration="30" durationUnit="min" sourceName="FitShow" startDate="2024-01-02 07:00:00 +0300" endDate="2024-01-02 07:30:00 +0300">
@@ -100,7 +100,7 @@ void main() {
       );
     });
 
-    test('TCX dışa aktar → içe aktar gidiş-dönüş', () {
+    test('TCX export → import round trip', () {
       final s = WorkoutSession(
         id: 'x',
         start: DateTime.utc(2025, 3, 1, 6, 0),
@@ -122,7 +122,7 @@ void main() {
       expect(back.speedSamples, isNotEmpty);
     });
 
-    test('Yedek gidiş-dönüş', () {
+    test('Backup round trip', () {
       final s = WorkoutSession(
         id: 'a',
         start: DateTime(2025),

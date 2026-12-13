@@ -38,7 +38,7 @@ class StrideFreeApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Dil değişince tüm ağaç yeniden kurulsun (metinler tx() ile anlık okunur).
+    // Rebuild the whole tree when the language changes (texts are read live via tx()).
     final lang = context.select<SettingsStore, String>((s) => s.language);
     ThemeData theme(Brightness b) => ThemeData(
       useMaterial3: true,
@@ -68,7 +68,7 @@ class RootNav extends StatefulWidget {
 }
 
 class _RootNavState extends State<RootNav> {
-  // Dil değişince ağaç yeniden kurulur; seçili sekme korunsun diye static.
+  // The tree is rebuilt on language change; static so the selected tab is kept.
   static int index = 0;
 
   @override
@@ -77,7 +77,7 @@ class _RootNavState extends State<RootNav> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkRecovery());
   }
 
-  /// Uygulama antrenman sırasında kapandıysa yarım kalan antrenmanı kurtar.
+  /// If the app closed during a workout, recover the unfinished workout.
   Future<void> _checkRecovery() async {
     final wc = context.read<WorkoutController>();
     final s = wc.recoverable;

@@ -1,20 +1,20 @@
-"""Google Play'e .aab yükler ve bir test/yayın kanalına sürüm oluşturur (Play Developer API).
+"""Uploads an .aab to Google Play and creates a release on a testing/release track (Play Developer API).
 
-Kullanım:
-    python store/tools/play_upload.py --build                # derle, yükle, doğrula (gönderme)
-    python store/tools/play_upload.py --build --commit       # ... ve Google incelemesine gönder
-    python store/tools/play_upload.py --track internal       # başka kanal (internal/alpha/beta/production)
+Usage:
+    python store/tools/play_upload.py --build                # build, upload, validate (no submit)
+    python store/tools/play_upload.py --build --commit       # ... and submit for Google review
+    python store/tools/play_upload.py --track internal       # other track (internal/alpha/beta/production)
 
-Varsayılan kanal 'alpha' = Play Console'daki "Closed testing - Alpha".
---commit olmadan hiçbir şey yayınlanmaz: yükleme yapılır, sürüm doğrulanır ve taslak düzenleme bırakılır.
+Default track 'alpha' = "Closed testing - Alpha" in Play Console.
+Nothing is published without --commit: the bundle is uploaded, the release validated and the edit discarded.
 
-Kimlik: servis hesabı JSON anahtarı. Yol sırasıyla:
-    PLAY_SERVICE_ACCOUNT ortam değişkeni
+Credentials: service account JSON key. Path, in order:
+    PLAY_SERVICE_ACCOUNT environment variable
     ~/stridefree-keys/play-service-account.json
-Anahtar repoya girmez; Play Console → Kullanıcılar ve izinler'de bu hesaba uygulama için
-"Sürüm oluşturma" yetkisi verilmiş olmalı.
+The key is never committed; in Play Console → Users and permissions, this account must have
+release permissions for the app.
 
-Sürüm notları: store/release-notes/<sürüm>/<dil>.txt (ör. 1.0.1/tr-TR.txt, 1.0.1/en-US.txt), en fazla 500 karakter.
+Release notes: store/release-notes/<version>/<locale>.txt (e.g. 1.0.1/tr-TR.txt, 1.0.1/en-US.txt), max 500 characters.
 """
 import argparse
 import os
@@ -54,7 +54,7 @@ def check(r, what):
 def _pubspec_version():
     m = re.search(r"^version:\s*([\d.]+)\+(\d+)", (ROOT / "pubspec.yaml").read_text(), re.M)
     if not m:
-        sys.exit("✗ pubspec.yaml'da 'version: x.y.z+n' bulunamadı")
+        sys.exit("✗ 'version: x.y.z+n' not found in pubspec.yaml")
     return m.group(1), int(m.group(2))
 
 
@@ -72,7 +72,7 @@ def release_notes(version: str):
     for f in sorted(d.glob("*.txt")) if d.exists() else []:
         text = f.read_text(encoding="utf-8").strip()
         if len(text) > 500:
-            sys.exit(f"✗ {f.name} 500 karakteri aşıyor ({len(text)})")
+            sys.exit(f"✗ {f.name} exceeds 500 characters ({len(text)})")
         notes.append({"language": f.stem, "text": text})
     return notes
 
@@ -81,8 +81,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--track", default="alpha")
     ap.add_argument("--aab", default=str(AAB))
-    ap.add_argument("--build", action="store_true", help="önce flutter build appbundle çalıştır")
-    ap.add_argument("--commit", action="store_true", help="düzenlemeyi kaydet = incelemeye gönder")
+    ap.add_argument("--build", action="store_true", help="run flutter build appbundle first")
+    ap.add_argument("--commit", action="store_true", help="commit the edit = submit for review")
     a = ap.parse_args()
 
     version = app_version()
@@ -91,15 +91,15 @@ def main():
         subprocess.run("flutter build appbundle --release", shell=True, cwd=ROOT, check=True)
     aab = Path(a.aab)
     if not aab.exists():
-        sys.exit(f"✗ {aab} yok (--build ile derleyin)")
+        sys.exit(f"✗ {aab} not found (build it with --build)")
     if not key_path().exists():
-        sys.exit(f"✗ Servis hesabı anahtarı yok: {key_path()}")
+        sys.exit(f"✗ Service account key not found: {key_path()}")
 
     s = session()
-    edit = check(s.post(f"{API}/edits"), "düzenleme açılamadı")["id"]
-    print(f"• düzenleme {edit}")
+    edit = check(s.post(f"{API}/edits"), "could not open edit")["id"]
+    print(f"• edit {edit}")
 
-    print(f"• yükleniyor: {aab.name} ({aab.stat().st_size / 1e6:.1f} MB)")
+    print(f"• uploading: {aab.name} ({aab.stat().st_size / 1e6:.1f} MB)")
     with open(aab, "rb") as f:
         r = s.post(
             f"{UPLOAD}/edits/{edit}/bundles?uploadType=media",
@@ -108,12 +108,12 @@ def main():
             timeout=900,
         )
     if r.status_code == 403 and "already been used" in r.text:
-        # Bu derleme numarası Play'de zaten var (ör. Console'dan elle yüklendi): onu kullan.
+        # This build number already exists on Play (e.g. uploaded manually via Console): use it.
         code = build_number()
-        print(f"• versionCode {code} zaten yüklü, mevcut paket kullanılıyor")
+        print(f"• versionCode {code} already uploaded, using the existing bundle")
     else:
-        code = check(r, "paket yüklenemedi")["versionCode"]
-        print(f"• yüklendi: versionCode {code}")
+        code = check(r, "could not upload bundle")["versionCode"]
+        print(f"• uploaded: versionCode {code}")
 
     notes = release_notes(version)
     release = {"name": f"{code} ({version})", "versionCodes": [str(code)], "status": "completed"}
@@ -121,19 +121,19 @@ def main():
         release["releaseNotes"] = notes
     check(
         s.put(f"{API}/edits/{edit}/tracks/{a.track}", json={"track": a.track, "releases": [release]}),
-        "kanal güncellenemedi",
+        "could not update track",
     )
-    print(f"• kanal '{a.track}': {release['name']}, notlar: {[n['language'] for n in notes] or 'yok'}")
+    print(f"• track '{a.track}': {release['name']}, notes: {[n['language'] for n in notes] or 'none'}")
 
-    check(s.post(f"{API}/edits/{edit}:validate"), "doğrulama başarısız")
-    print("✓ doğrulandı")
+    check(s.post(f"{API}/edits/{edit}:validate"), "validation failed")
+    print("✓ validated")
 
     if a.commit:
-        check(s.post(f"{API}/edits/{edit}:commit"), "gönderilemedi")
-        print("✓ kaydedildi — Google incelemesine gönderildi")
+        check(s.post(f"{API}/edits/{edit}:commit"), "could not commit")
+        print("✓ committed — submitted for Google review")
     else:
         s.delete(f"{API}/edits/{edit}")
-        print("• --commit verilmedi: düzenleme silindi, hiçbir şey yayınlanmadı (paket kütüphanede kalır)")
+        print("• --commit not given: edit discarded, nothing published (the bundle stays in the library)")
 
 
 if __name__ == "__main__":

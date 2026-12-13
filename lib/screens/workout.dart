@@ -1,4 +1,4 @@
-// Aktif antrenman ekranı.
+// Active workout screen.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -81,7 +81,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     final settings = context.watch<SettingsStore>();
     final cs = Theme.of(context).colorScheme;
 
-    // Antrenman bittiğinde özete geç
+    // Go to the summary when the workout ends
     if (wc.state == RunState.idle) {
       if (_leaving) return const Scaffold();
       _leaving = true;
@@ -160,7 +160,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
               return ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
-                  // ---- ilerleme ----
+                  // ---- progress ----
                   if (wc.program != null) ...[
                     ProgramChart(
                       program: wc.program!,
@@ -292,7 +292,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                         ],
                       ),
                     ),
-                  // İlk antrenmanda bir kez sor: bant da geri sayıyorsa çift beklemeyi kaldır.
+                  // Ask once on the first workout: if the treadmill also counts down, skip the double wait.
                   if (settings.appCountdown == null &&
                       wc.state == RunState.running)
                     Container(
@@ -331,7 +331,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                         ],
                       ),
                     ),
-                  // ---- büyük göstergeler ----
+                  // ---- large gauges ----
                   Row(
                     children: [
                       Expanded(

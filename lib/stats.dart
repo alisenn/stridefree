@@ -1,4 +1,4 @@
-// Dönem bazlı istatistikler: hafta / ay / yıl / tümü.
+// Period-based statistics: week / month / year / all.
 import 'l10n.dart';
 import 'models.dart';
 
@@ -50,13 +50,13 @@ List<String> get dayShort => isEn
 
 class PeriodStats {
   final Period period;
-  final DateTime start; // dahil
-  final DateTime end; // hariç
+  final DateTime start; // inclusive
+  final DateTime end; // exclusive
   final String title;
   final List<String> labels;
   final List<List<WorkoutSession>> buckets;
   final List<WorkoutSession> sessions;
-  final int todayIndex; // -1: bu dönemde değil
+  final int todayIndex; // -1: not in this period
 
   PeriodStats({
     required this.period,
@@ -76,20 +76,20 @@ class PeriodStats {
 
   double total(Metric m) => _value(sessions, m);
 
-  /// Dönem başından itibaren [span] süresi içindeki toplam
-  /// (devam eden dönemi önceki dönemin aynı noktasıyla karşılaştırmak için).
+  /// Total within [span] from the start of the period
+  /// (to compare the ongoing period with the same point of the previous one).
   double totalWithin(Metric m, Duration span) => _value(
     sessions.where((s) => s.start.difference(start) < span).toList(),
     m,
   );
   List<double> values(Metric m) => [for (final b in buckets) _value(b, m)];
 
-  /// En iyi (en uzun mesafeli) antrenman
+  /// Best (longest-distance) workout
   WorkoutSession? get best => sessions.isEmpty
       ? null
       : sessions.reduce((a, b) => a.distanceKm >= b.distanceKm ? a : b);
 
-  /// Ortalama tempo dk/km
+  /// Average pace min/km
   double? get avgPace {
     final k = km();
     return k < 0.01 ? null : sec() / 60 / k;
@@ -110,7 +110,7 @@ double _value(List<WorkoutSession> list, Metric m) => switch (m) {
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
-/// [offset] 0 = içinde bulunulan dönem, -1 = bir önceki, ...
+/// [offset] 0 = current period, -1 = the previous one, ...
 PeriodStats computePeriod(
   List<WorkoutSession> all,
   Period p,

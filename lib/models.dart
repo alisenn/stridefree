@@ -1,4 +1,4 @@
-// Veri modelleri: cihaz verisi, program segmentleri, antrenman kayıtları.
+// Data models: device data, program segments, workout records.
 
 import 'l10n.dart';
 
@@ -10,7 +10,7 @@ class TreadmillData {
   final int? heartRate;
   final int? elapsedS;
 
-  /// Bandın saydığı toplam adım (yalnızca bazı bantlar, ör. FitShow)
+  /// Total steps counted by the treadmill (only some treadmills, e.g. FitShow)
   final int? steps;
 
   const TreadmillData({
@@ -23,9 +23,9 @@ class TreadmillData {
     this.steps,
   });
 
-  /// [next]'te olmayan alanları bu paketten tamamlar.
-  /// FTMS bantları veriyi "More Data" bayrağıyla birden fazla pakete bölebilir
-  /// (ör. biri hız, diğeri mesafe); son paketi tek başına almak hızı kaybettirir.
+  /// Fills fields missing from [next] using this packet.
+  /// FTMS treadmills may split data across packets using the "More Data" flag
+  /// (e.g. one with speed, another with distance); using only the last packet loses speed.
   TreadmillData merge(TreadmillData next) => TreadmillData(
     speedKmh: next.speedKmh ?? speedKmh,
     inclinePct: next.inclinePct ?? inclinePct,
@@ -98,7 +98,7 @@ enum GoalType { none, time, distance, calories }
 
 class Goal {
   final GoalType type;
-  final double value; // dakika / km / kcal
+  final double value; // minutes / km / kcal
 
   const Goal(this.type, this.value);
   static const none = Goal(GoalType.none, 0);
@@ -123,15 +123,15 @@ class WorkoutSession {
   final int? maxHr;
   final double elevationM;
 
-  /// Adım sayısı; null = bilinmiyor (eski / içe aktarılmış kayıtlar)
+  /// Step count; null = unknown (old / imported records)
   final int? steps;
 
-  /// true: adım banttan değil, mesafe ve boydan tahmin edildi
+  /// true: steps were estimated from distance and height, not from the treadmill
   final bool stepsEstimated;
-  final List<double> speedSamples; // her 5 sn
-  final List<int> hrSamples; // her 5 sn (0 = veri yok)
+  final List<double> speedSamples; // every 5 s
+  final List<int> hrSamples; // every 5 s (0 = no data)
   final String?
-  source; // içe aktarıldıysa kaynak: 'Strava', 'Apple Sağlık', 'TCX'...
+  source; // source if imported: 'Strava', 'Apple Health', 'TCX'...
 
   WorkoutSession({
     required this.id,
@@ -154,7 +154,7 @@ class WorkoutSession {
   double get avgSpeed =>
       durationSec == 0 ? 0 : distanceKm / (durationSec / 3600);
 
-  /// Ortalama tempo (dk/km)
+  /// Average pace (min/km)
   double? get paceMinPerKm =>
       distanceKm < 0.01 ? null : (durationSec / 60) / distanceKm;
 
@@ -199,17 +199,17 @@ class WorkoutSession {
   );
 }
 
-// ---------- Adım tahmini ----------
+// ---------- Step estimation ----------
 
-/// Tek adımın uzunluğu (m): boy ve hıza göre yaklaşık değer.
-/// Yürürken boyun ~%41'i; koşuda adım hızla uzar (~%60–80).
+/// Length of a single step (m): approximation from height and speed.
+/// ~41% of height when walking; when running, stride lengthens with speed (~60–80%).
 double strideLengthM(double heightCm, double kmh) {
   final h = heightCm / 100;
   if (kmh < 7) return h * 0.415;
   return h * (0.6 + ((kmh - 7) * 0.025).clamp(0.0, 0.2));
 }
 
-/// Adım sayısını kısa biçimde yazar (ör. 4.512 / 4,512). Tahminse başına ≈.
+/// Formats the step count compactly (e.g. 4.512 / 4,512). Prefixed with ≈ if estimated.
 String fmtSteps(int steps, {bool estimated = false}) {
   final s = steps.toString().replaceAllMapped(
     RegExp(r'\B(?=(\d{3})+(?!\d))'),
@@ -218,7 +218,7 @@ String fmtSteps(int steps, {bool estimated = false}) {
   return estimated ? '≈$s' : s;
 }
 
-// ---------- Biçimlendirme yardımcıları ----------
+// ---------- Formatting helpers ----------
 
 String fmtDuration(int sec) {
   final h = sec ~/ 3600, m = (sec % 3600) ~/ 60, s = sec % 60;
@@ -237,7 +237,7 @@ String fmtPace(double? minPerKm) {
   return '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')}';
 }
 
-// ---------- Hazır programlar (hepsi ücretsiz) ----------
+// ---------- Built-in programs (all free) ----------
 
 List<Segment> _intervals(
   int reps,
@@ -255,7 +255,7 @@ List<Segment> _intervals(
   ];
 }
 
-/// Getter: dil değişince adlar ve açıklamalar da değişir.
+/// Getter: names and descriptions follow language changes.
 List<WorkoutProgram> get builtInPrograms => [
   WorkoutProgram(
     id: 'b_walk',

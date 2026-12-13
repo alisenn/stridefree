@@ -1,4 +1,4 @@
-"""App Store bilgilerini store/app-store-tr.md içeriğine göre doldurur."""
+"""Fills in the App Store listing from store/app-store-tr.md."""
 import re, pathlib
 from asc import call
 
@@ -15,19 +15,19 @@ def section(title):
 
 def ok(label, r):
     st, js = r
-    print(("OK " if st < 300 else f"HATA {st} ") + label, "" if st < 300 else js.get("errors", js))
+    print(("OK " if st < 300 else f"ERROR {st} ") + label, "" if st < 300 else js.get("errors", js))
 
-ok("kategori", call("PATCH", f"/v1/appInfos/{INFO}", {"data": {"type": "appInfos", "id": INFO, "relationships": {
+ok("category", call("PATCH", f"/v1/appInfos/{INFO}", {"data": {"type": "appInfos", "id": INFO, "relationships": {
     "primaryCategory": {"data": {"type": "appCategories", "id": "HEALTH_AND_FITNESS"}},
     "secondaryCategory": {"data": {"type": "appCategories", "id": "SPORTS"}}}}}))
 
-ok("ad/alt başlık/gizlilik", call("PATCH", f"/v1/appInfoLocalizations/{INFO_LOC}", {"data": {
+ok("name/subtitle/privacy", call("PATCH", f"/v1/appInfoLocalizations/{INFO_LOC}", {"data": {
     "type": "appInfoLocalizations", "id": INFO_LOC, "attributes": {
         "name": "StrideFree: Koşu Bandı Kontrol",
         "subtitle": "Ücretsiz bant ve antrenman",
         "privacyPolicyUrl": "https://github.com/alisenn/stridefree/blob/main/PRIVACY.md"}}}))
 
-ok("açıklama/anahtar kelime", call("PATCH", f"/v1/appStoreVersionLocalizations/{VER_LOC}", {"data": {
+ok("description/keywords", call("PATCH", f"/v1/appStoreVersionLocalizations/{VER_LOC}", {"data": {
     "type": "appStoreVersionLocalizations", "id": VER_LOC, "attributes": {
         "description": section("Açıklama"),
         "keywords": section("Anahtar kelimeler"),
@@ -35,23 +35,23 @@ ok("açıklama/anahtar kelime", call("PATCH", f"/v1/appStoreVersionLocalizations
         "supportUrl": "https://github.com/alisenn/stridefree/issues",
         "marketingUrl": "https://github.com/alisenn/stridefree"}}}))
 
-ok("telif", call("PATCH", f"/v1/appStoreVersions/{VER}", {"data": {"type": "appStoreVersions", "id": VER,
+ok("copyright", call("PATCH", f"/v1/appStoreVersions/{VER}", {"data": {"type": "appStoreVersions", "id": VER,
     "attributes": {"copyright": "2026 StrideFree contributors", "releaseType": "AFTER_APPROVAL"}}}))
 
-ok("içerik hakları", call("PATCH", f"/v1/apps/{APP}", {"data": {"type": "apps", "id": APP,
+ok("content rights", call("PATCH", f"/v1/apps/{APP}", {"data": {"type": "apps", "id": APP,
     "attributes": {"contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT"}}}))
 
-# Yaş sınırı: hiçbir hassas içerik yok → 4+
+# Age rating: no sensitive content → 4+
 st, js = call("GET", f"/v1/appInfos/{INFO}/ageRatingDeclaration")
 if st == 200:
     aid = js["data"]["id"]
     attrs = {k: ("NONE" if isinstance(v, str) or v is None else False)
              for k, v in js["data"]["attributes"].items()}
-    # Bilinen alanlar dışında kalanları temizle (API tipine göre)
+    # Clean up fields beyond the known ones (based on API type)
     for k, v in list(js["data"]["attributes"].items()):
         if isinstance(v, bool): attrs[k] = False
     attrs.pop("kidsAgeBand", None); attrs.pop("ageRatingOverride", None); attrs.pop("koreaAgeRatingOverride", None)
     attrs.pop("koreaAgeRatingOverrideV2", None); attrs.pop("ageRatingOverrideV2", None); attrs.pop("developerAgeRatingInfoUrl", None)
-    ok("yaş sınırı", call("PATCH", f"/v1/ageRatingDeclarations/{aid}", {"data": {"type": "ageRatingDeclarations", "id": aid, "attributes": attrs}}))
+    ok("age rating", call("PATCH", f"/v1/ageRatingDeclarations/{aid}", {"data": {"type": "ageRatingDeclarations", "id": aid, "attributes": attrs}}))
 else:
-    print("yaş sınırı okunamadı", st, js)
+    print("could not read age rating", st, js)

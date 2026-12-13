@@ -1,17 +1,17 @@
-// Basit iki dilli (Türkçe / İngilizce) metin altyapısı.
+// Simple bilingual (Turkish / English) text infrastructure.
 //
-// Her metin kullanıldığı yerde iki diliyle yan yana yazılır:
+// Each text is written in both languages side by side where it is used:
 //   Text(tx('Başla', 'Start'))
-// BuildContext gerektirmez; model, istatistik ve bildirim kodunda da çalışır.
-// Dil değişince uygulama ağacı yeniden kurulur (bkz. main.dart).
+// Needs no BuildContext; also works in model, stats and notification code.
+// The app tree is rebuilt when the language changes (see main.dart).
 import 'dart:ui' show PlatformDispatcher;
 
 enum AppLang { tr, en }
 
-/// Kullanıcının seçimi: null = telefonun diline göre.
+/// User's choice: null = follow the phone's language.
 AppLang? langOverride;
 
-/// Şu an geçerli dil.
+/// Currently active language.
 AppLang get appLang {
   if (langOverride != null) return langOverride!;
   final code = PlatformDispatcher.instance.locale.languageCode;
@@ -20,5 +20,5 @@ AppLang get appLang {
 
 bool get isEn => appLang == AppLang.en;
 
-/// Türkçe / İngilizce metinden geçerli dildekini döndürür.
+/// Returns the Turkish or English text, whichever matches the current language.
 String tx(String tr, String en) => isEn ? en : tr;

@@ -37,6 +37,7 @@ flutter test              # must pass
 ```
 
 - Keep pull requests focused — one fix or feature per PR.
+- Write code comments, test names and commit messages in English.
 - Add or update a test when you change logic (parsers, stats, calories, steps…).
 - **User-visible text must be in both languages** with the `tx()` helper:
   ```dart

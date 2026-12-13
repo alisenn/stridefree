@@ -6,7 +6,7 @@ import 'package:stride_free/devices.dart';
 import 'package:stride_free/models.dart';
 import 'package:stride_free/state.dart';
 
-/// Gönderilen hız/eğim komutlarını kaydeden sahte bant.
+/// Fake treadmill that records the speed/incline commands sent to it.
 class RecordingTreadmill extends Treadmill {
   final speeds = <double>[];
   final inclines = <double>[];
@@ -55,49 +55,57 @@ void main() {
 
   void reported(double kmh) => dev.last = TreadmillData(speedKmh: kmh);
 
-  test('bant 1 km/s ile başlarsa hedef 3 ve 6 sn\'de gönderilir', () {
-    reported(1.0); // bant kendi en düşük hızıyla başladı
-    wc.debugKick(t0.add(const Duration(seconds: 1)));
-    expect(t.speeds, isEmpty, reason: '3 sn dolmadan tekrar gönderilmez');
-    wc.debugKick(t0.add(const Duration(seconds: 3)));
-    expect(t.speeds, [5.0]);
-    wc.debugKick(t0.add(const Duration(seconds: 4)));
-    expect(t.speeds, [5.0], reason: '3 sn aralıkla');
-    wc.debugKick(t0.add(const Duration(seconds: 6)));
-    expect(t.speeds, [5.0, 5.0]);
-  });
+  test(
+    'if the treadmill starts at 1 km/h, the target is sent at 3 and 6 s',
+    () {
+      reported(1.0); // treadmill started at its own minimum speed
+      wc.debugKick(t0.add(const Duration(seconds: 1)));
+      expect(t.speeds, isEmpty, reason: 'not resent before 3 s have passed');
+      wc.debugKick(t0.add(const Duration(seconds: 3)));
+      expect(t.speeds, [5.0]);
+      wc.debugKick(t0.add(const Duration(seconds: 4)));
+      expect(t.speeds, [5.0], reason: 'at 3 s intervals');
+      wc.debugKick(t0.add(const Duration(seconds: 6)));
+      expect(t.speeds, [5.0, 5.0]);
+    },
+  );
 
   test(
-    'bant hedefi yankılasa bile 3 ve 6 sn\'de yeniden gönderilir, sonra durur',
+    'resent at 3 and 6 s even if the treadmill echoes the target, then stops',
     () {
-      reported(4.9); // bant hedefi raporluyor ama gerçek hız farklı
+      reported(
+        4.9,
+      ); // treadmill reports the target but the actual speed differs
       wc.debugKick(t0.add(const Duration(seconds: 3)));
-      expect(t.speeds, [5.0], reason: '3 sn: zorunlu gönderim');
+      expect(t.speeds, [5.0], reason: '3 s: forced send');
       wc.debugKick(t0.add(const Duration(seconds: 4)));
-      expect(t.speeds, [5.0], reason: '3 sn aralıkla');
+      expect(t.speeds, [5.0], reason: 'at 3 s intervals');
       wc.debugKick(t0.add(const Duration(seconds: 6)));
-      expect(t.speeds, [5.0, 5.0], reason: '6 sn: son zorunlu gönderim');
+      expect(t.speeds, [5.0, 5.0], reason: '6 s: last forced send');
       wc.debugKick(t0.add(const Duration(seconds: 7)));
-      expect(t.speeds, [5.0, 5.0], reason: 'pencere bitti, hedefte');
-      reported(2.0); // kullanıcı konsoldan yavaşlattı
+      expect(t.speeds, [5.0, 5.0], reason: 'window over, at target');
+      reported(2.0); // user slowed down from the console
       wc.debugKick(t0.add(const Duration(seconds: 10)));
       expect(t.speeds, [5.0, 5.0]);
     },
   );
 
-  test('20 sn sonunda bant hâlâ duruyorsa uyarı gösterilir, komut kesilir', () {
-    reported(0);
-    wc.debugKick(t0.add(const Duration(seconds: 21)));
-    expect(wc.beltNotMoving, isTrue);
-    final n = t.speeds.length;
-    wc.debugKick(t0.add(const Duration(seconds: 25)));
-    expect(t.speeds.length, n);
-    reported(3.0);
-    wc.debugKick(t0.add(const Duration(seconds: 26)));
-    expect(wc.beltNotMoving, isFalse);
-  });
+  test(
+    'if the treadmill is still stopped after 20 s, a warning is shown and commands stop',
+    () {
+      reported(0);
+      wc.debugKick(t0.add(const Duration(seconds: 21)));
+      expect(wc.beltNotMoving, isTrue);
+      final n = t.speeds.length;
+      wc.debugKick(t0.add(const Duration(seconds: 25)));
+      expect(t.speeds.length, n);
+      reported(3.0);
+      wc.debugKick(t0.add(const Duration(seconds: 26)));
+      expect(wc.beltNotMoving, isFalse);
+    },
+  );
 
-  test('komut kabul etmeyen bantta hiç gönderilmez', () {
+  test('never sent to a treadmill that does not accept commands', () {
     t.canControl = false;
     reported(0);
     wc.debugKick(t0.add(const Duration(seconds: 3)));
@@ -105,12 +113,12 @@ void main() {
     expect(t.speeds, isEmpty);
   });
 
-  test('eğim de hedefe gelmediyse tekrar gönderilir', () {
+  test('resent if the incline has not reached the target either', () {
     t.supportsIncline = true;
     wc.targetIncline = 5;
     dev.last = const TreadmillData(speedKmh: 5.0, inclinePct: 0);
     wc.debugKick(t0.add(const Duration(seconds: 3)));
-    expect(t.speeds, [5.0], reason: 'hız da zorla gönderilir');
+    expect(t.speeds, [5.0], reason: 'speed is forced as well');
     expect(t.inclines, [5]);
   });
 }

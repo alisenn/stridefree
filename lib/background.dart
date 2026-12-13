@@ -1,10 +1,10 @@
-// Antrenman sırasında uygulamanın arka planda öldürülmemesi için.
+// Keeps the app from being killed in the background during a workout.
 //
-// Android: bildirim çubuğunda görünen bir "ön plan servisi" başlatılır; sistem,
-//          bu servis çalışırken uygulamayı (YouTube vb. açıkken bile) kapatmaz.
-// iOS:     arka plan modu kullanılmıyor (App Review 2.5.4); uygulama askıya alınır.
-//          Geri dönüldüğünde WorkoutController aradaki süreyi bandın sayaçlarından
-//          telafi eder; antrenman her 5 sn ve arka plana geçerken kaydedilir.
+// Android: starts a "foreground service" shown in the notification bar; the system
+//          won't kill the app while it runs (even with YouTube etc. open).
+// iOS:     no background mode is used (App Review 2.5.4); the app gets suspended.
+//          On return, WorkoutController makes up the gap from the treadmill's
+//          counters; the workout is saved every 5 s and when going to background.
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';

@@ -1,5 +1,5 @@
-# Web demosunu (Demo modu tarayıcıda çalışır) GitHub Pages'e yayınlar.
-# main'e her push'ta yeniden derlenir: https://alisenn.github.io/stridefree/
+# Publishes the web demo (Demo mode runs in the browser) to GitHub Pages.
+# Rebuilt on every push to main: https://alisenn.github.io/stridefree/
 name: Web demo
 
 on:

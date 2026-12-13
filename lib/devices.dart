@@ -1,4 +1,4 @@
-// Bluetooth cihaz katmanı: FTMS koşu bandı, nabız bandı ve demo (simülasyon) bandı.
+// Bluetooth device layer: FTMS treadmill, heart rate strap and demo (simulated) treadmill.
 import 'dart:async';
 import 'dart:math';
 
@@ -9,11 +9,11 @@ import 'fitshow.dart';
 import 'l10n.dart';
 import 'models.dart';
 
-/// flutter_blue_plus lisansı: kişisel / kâr amacı gütmeyen kullanım ücretsiz.
-/// Uygulamayı ticari bir şirket olarak yayınlarsanız [License.commercial] gerekir.
+/// flutter_blue_plus license: free for personal / non-profit use.
+/// Publishing the app as a commercial company requires [License.commercial].
 const kBleLicense = License.nonprofit;
 
-// Bluetooth SIG standart UUID'leri
+// Bluetooth SIG standard UUIDs
 final ftmsService = Guid('1826');
 final treadmillDataChar = Guid('2ACD');
 final controlPointChar = Guid('2AD9');
@@ -34,8 +34,8 @@ abstract class Treadmill {
   double maxIncline = 15;
   bool supportsIncline = true;
 
-  /// false: bant uygulamadan komut kabul etmiyor (yalnızca veri gönderiyor).
-  /// O zaman bant kendi düğmeleriyle kullanılır, uygulama yine kaydeder.
+  /// false: the treadmill doesn't accept commands from the app (it only sends data).
+  /// It is then operated with its own buttons; the app still records.
   bool get controllable => true;
 
   Future<void> start();
@@ -47,7 +47,7 @@ abstract class Treadmill {
 }
 
 // ---------------------------------------------------------------------------
-// FTMS ayrıştırıcı (Fitness Machine Service, Treadmill Data 0x2ACD)
+// FTMS parser (Fitness Machine Service, Treadmill Data 0x2ACD)
 // ---------------------------------------------------------------------------
 
 class _Reader {
@@ -84,19 +84,19 @@ TreadmillData parseTreadmillData(List<int> bytes) {
   double? speed, incline;
   int? dist, kcal, hr, elapsed;
   try {
-    if (!f(0) && r.has(2)) speed = r.u16() / 100.0; // bit0=0 → anlık hız var
-    if (f(1) && r.has(2)) r.u16(); // ortalama hız
+    if (!f(0) && r.has(2)) speed = r.u16() / 100.0; // bit0=0 → speed present
+    if (f(1) && r.has(2)) r.u16(); // average speed
     if (f(2) && r.has(3)) dist = r.u24();
     if (f(3) && r.has(4)) {
       incline = r.s16() / 10.0;
-      r.s16(); // rampa açısı
+      r.s16(); // ramp angle
     }
     if (f(4) && r.has(4)) {
       r.u16();
-      r.u16(); // yükseklik kazancı +/-
+      r.u16(); // elevation gain +/-
     }
-    if (f(5) && r.has(1)) r.u8(); // anlık tempo
-    if (f(6) && r.has(1)) r.u8(); // ortalama tempo
+    if (f(5) && r.has(1)) r.u8(); // instantaneous pace
+    if (f(6) && r.has(1)) r.u8(); // average pace
     if (f(7) && r.has(5)) {
       kcal = r.u16();
       r.u16();
@@ -106,7 +106,7 @@ TreadmillData parseTreadmillData(List<int> bytes) {
     if (f(9) && r.has(1)) r.u8(); // MET
     if (f(10) && r.has(2)) elapsed = r.u16();
   } catch (_) {
-    // Kısa / standart dışı paketlerde elde edilenle devam
+    // Short / non-standard packets: continue with what was parsed
   }
   return TreadmillData(
     speedKmh: speed,
@@ -127,23 +127,23 @@ int parseHeartRate(List<int> b) {
 }
 
 // ---------------------------------------------------------------------------
-// FTMS Control Point (0x2AD9) protokolü — Bluetooth'tan bağımsız, test edilebilir
+// FTMS Control Point (0x2AD9) protocol — Bluetooth-independent, testable
 // ---------------------------------------------------------------------------
 
-/// FTMS Control Point sonuç kodları (yanıt: 0x80, istek opcode'u, sonuç).
+/// FTMS Control Point result codes (response: 0x80, request opcode, result).
 const ftmsSuccess = 0x01;
 const ftmsOpNotSupported = 0x02;
 const ftmsInvalidParameter = 0x03;
 const ftmsOperationFailed = 0x04;
 const ftmsControlNotPermitted = 0x05;
 
-/// Komutları sırayla gönderir ve bandın onayını (indication) bekler.
+/// Sends commands in order and waits for the treadmill's acknowledgement (indication).
 ///
-/// Birçok bant önce "Request Control" (0x00) için başarı yanıtı vermeden sonraki
-/// komutları sessizce yok sayar; bazıları izni zamanla geri alır ve
-/// "Control Not Permitted" döner. Bu sınıf izni gerektiğinde yeniden ister ve
-/// komutu bir kez tekrarlar. Yanıt gelmezse (bazı bantlar hiç göndermez)
-/// zaman aşımından sonra devam eder.
+/// Many treadmills silently ignore commands until "Request Control" (0x00) has
+/// been answered with success; some revoke control over time and return
+/// "Control Not Permitted". This class re-requests control when needed and
+/// retries the command once. If no response arrives (some treadmills never send one)
+/// it continues after a timeout.
 class FtmsControl {
   final Future<void> Function(List<int> bytes) _write;
   final Duration timeout;
@@ -161,10 +161,10 @@ class FtmsControl {
     indications.listen(_onIndication);
   }
 
-  /// Bant kontrol iznini açıkça reddetti mi (yanıt geldi ve başarısızdı).
+  /// Whether the treadmill explicitly denied control (a response arrived and failed).
   bool get refused => _refused;
 
-  /// Son komutun sonucu (null: yanıt gelmedi).
+  /// Result of the last command (null: no response).
   int? lastResult;
 
   void _onIndication(List<int> v) {
@@ -174,7 +174,7 @@ class FtmsControl {
     }
   }
 
-  /// Komutu yazar, yanıtın sonuç kodunu döndürür (zaman aşımında null).
+  /// Writes the command and returns the response's result code (null on timeout).
   Future<int?> _send(List<int> cmd) async {
     _pendingOp = cmd.first;
     final c = _pending = Completer<List<int>>();
@@ -197,16 +197,16 @@ class FtmsControl {
 
   Future<void> _requestControl() async {
     final r = await _send([0x00]);
-    // Yanıt hiç gelmezse izin varsayılır (bazı bantlar indication göndermez).
+    // If no response ever arrives, control is assumed (some treadmills send no indications).
     _granted = r == null || r == ftmsSuccess;
     _refused = r != null && r != ftmsSuccess;
   }
 
-  /// Bağlanınca bir kez çağrılır.
+  /// Called once after connecting.
   Future<void> init() => _enqueue(_requestControl);
 
-  /// Komutu kuyruğa alır; gerekirse önce izin ister, izin geri alınmışsa bir kez
-  /// yeniden ister ve tekrar dener. Sonuç kodunu döndürür.
+  /// Queues the command; requests control first if needed, and if control was revoked
+  /// re-requests it once and retries. Returns the result code.
   Future<int?> command(List<int> cmd) {
     final done = Completer<int?>();
     _enqueue(() async {
@@ -230,7 +230,7 @@ class FtmsControl {
   }
 }
 
-/// Hızı bandın bildirdiği adıma (Supported Speed Range, 0.01 km/s birim) yuvarlar.
+/// Rounds speed to the treadmill's reported increment (Supported Speed Range, 0.01 km/h units).
 @visibleForTesting
 int ftmsSpeedValue(
   double kmh, {
@@ -244,11 +244,11 @@ int ftmsSpeedValue(
 }
 
 // ---------------------------------------------------------------------------
-// Gerçek FTMS koşu bandı
+// Real FTMS treadmill
 // ---------------------------------------------------------------------------
 
-/// Bağlanır, servisleri keşfeder ve uygun sürücüyü seçer:
-/// standart FTMS varsa onu, yoksa FitShow özel protokolünü kullanır.
+/// Connects, discovers services and picks the right driver:
+/// standard FTMS if available, otherwise the proprietary FitShow protocol.
 Future<Treadmill> connectAnyTreadmill(
   BluetoothDevice device, {
   required int age,
@@ -367,7 +367,7 @@ class FtmsTreadmill extends Treadmill {
       final ind = StreamController<List<int>>.broadcast();
       _subs.add(cp.onValueReceived.listen(ind.add));
       try {
-        await cp.setNotifyValue(true); // indication: komut yanıtları
+        await cp.setNotifyValue(true); // indication: command responses
       } catch (e) {
         debugPrint('FTMS control point bildirimi açılamadı: $e');
       }
@@ -379,7 +379,7 @@ class FtmsTreadmill extends Treadmill {
     }
   }
 
-  /// Control point yoksa ya da bant izni reddettiyse bant yalnızca veri gönderir.
+  /// Without a control point, or if control was denied, the treadmill only sends data.
   @override
   bool get controllable => _ctl != null && !_ctl!.refused;
 
@@ -429,7 +429,7 @@ class FtmsTreadmill extends Treadmill {
 }
 
 // ---------------------------------------------------------------------------
-// Demo bandı – cihaz olmadan uygulamayı denemek için
+// Demo treadmill – for trying the app without a device
 // ---------------------------------------------------------------------------
 
 class SimulatedTreadmill extends Treadmill {
@@ -457,7 +457,7 @@ class SimulatedTreadmill extends Treadmill {
   void _tick() {
     final goal = _running ? _target : 0.0;
     final d = goal - _speed;
-    _speed += d.abs() < 0.25 ? d : 0.25 * d.sign; // gerçekçi hızlanma
+    _speed += d.abs() < 0.25 ? d : 0.25 * d.sign; // realistic acceleration
     final di = _targetIncline - _incline;
     _incline += di.abs() < 0.5 ? di : 0.5 * di.sign;
     _dist += _speed / 3.6 * 0.5;
@@ -504,7 +504,7 @@ class SimulatedTreadmill extends Treadmill {
 }
 
 // ---------------------------------------------------------------------------
-// Nabız bandı (standart Heart Rate Service 0x180D)
+// Heart rate strap (standard Heart Rate Service 0x180D)
 // ---------------------------------------------------------------------------
 
 class HeartRateMonitor {

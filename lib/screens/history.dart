@@ -1,4 +1,4 @@
-// Geçmiş ve istatistikler (sınırsız, ücretsiz).
+// History and statistics (unlimited, free).
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -47,7 +47,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         h.sessions.any((s) => s.start.isBefore(st.start));
     final best = h.longestRun;
 
-    // Devam eden dönemde önceki dönemin aynı noktasına kadar karşılaştır.
+    // For the current period, compare against the previous period up to the same point.
     final ongoing = offset == 0 && period != Period.all;
     final span = DateTime.now().difference(st.start);
     final before = prev == null

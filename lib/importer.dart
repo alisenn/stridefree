@@ -1,5 +1,5 @@
-// Başka uygulamalardan (FitShow → Strava / Apple Sağlık, TCX, GPX, CSV) antrenman içe aktarma
-// ve StrideFree yedek / TCX dışa aktarma.
+// Workout import from other apps (FitShow → Strava / Apple Health, TCX, GPX, CSV)
+// and StrideFree backup / TCX export.
 import 'dart:convert';
 import 'dart:math';
 
@@ -14,7 +14,7 @@ class ImportResult {
   final List<WorkoutProgram> programs;
   final Map<String, dynamic>? settings;
 
-  /// Apple Sağlık için: kaynak uygulama adına göre sayılar
+  /// For Apple Health: counts per source app name
   final Map<String, int> sources;
 
   ImportResult(
@@ -26,7 +26,7 @@ class ImportResult {
   });
 }
 
-/// Dosya adına ve içeriğe bakarak biçimi tanır ve ayrıştırır.
+/// Detects the format from the file name and content, then parses it.
 ImportResult parseImportFile(String fileName, List<int> bytes) {
   final text = utf8.decode(bytes, allowMalformed: true);
   final lower = fileName.toLowerCase();
@@ -65,11 +65,11 @@ bool _isRunWalk(String type) {
 }
 
 // ---------------------------------------------------------------------------
-// CSV (Strava "activities.csv" veya basit tablo)
+// CSV (Strava "activities.csv" or a simple table)
 // ---------------------------------------------------------------------------
 
 List<List<String>> _csvRows(String text) {
-  // Ayırıcıyı ilk satırdan belirle: Türkçe Excel ';' kullanır ve ondalıkta ',' olur.
+  // Detect the separator from the first line: Turkish Excel uses ';' and ',' as decimal mark.
   final firstLine = text.split(RegExp(r'[\r\n]')).first;
   final delim =
       ';'.allMatches(firstLine).length > ','.allMatches(firstLine).length
@@ -116,7 +116,7 @@ double? _num(String? s) {
   if (s == null) return null;
   var v = s.trim();
   if (v.isEmpty) return null;
-  // "1,234.5" veya "3,25" biçimleri
+  // "1,234.5" or "3,25" formats
   if (v.contains(',') && v.contains('.')) {
     v = v.replaceAll(',', '');
   } else if (v.contains(',')) {
@@ -125,7 +125,7 @@ double? _num(String? s) {
   return double.tryParse(v);
 }
 
-/// "12:34" / "1:02:03" veya saniye
+/// "12:34" / "1:02:03" or seconds
 int? _duration(String? s) {
   if (s == null || s.trim().isEmpty) return null;
   final v = s.trim();
@@ -178,7 +178,7 @@ DateTime? parseFlexibleDate(String s) {
     final ampm = strava[7]?.toUpperCase();
     if (ampm == 'PM' && h < 12) h += 12;
     if (ampm == 'AM' && h == 12) h = 0;
-    // Strava dışa aktarımı UTC'dir
+    // Strava exports are in UTC
     return DateTime.utc(
       int.parse(strava[3]!),
       m,
@@ -249,16 +249,16 @@ ImportResult parseCsv(String text) {
     final dur = _duration(at(cTime));
     if (start == null || dur == null || dur <= 0) continue;
 
-    // Strava'da ilk "Distance" km, sondaki "Distance" metre cinsindendir.
+    // In Strava, the first "Distance" is in km, the last "Distance" in meters.
     double km = 0;
     if (isStrava && distCols.length >= 2) {
       km = (_num(at(distCols.last)) ?? 0) / 1000;
     } else if (distCols.isNotEmpty) {
       final v = _num(at(distCols.first)) ?? 0;
-      km = v > 200 ? v / 1000 : v; // 200'den büyükse metre kabul et
+      km = v > 200 ? v / 1000 : v; // treat values over 200 as meters
     }
     double maxSpeed = (_num(at(cMaxSpeed)) ?? 0);
-    if (isStrava) maxSpeed *= 3.6; // m/s → km/s
+    if (isStrava) maxSpeed *= 3.6; // m/s → km/h
 
     out.add(
       WorkoutSession(
@@ -281,12 +281,12 @@ ImportResult parseCsv(String text) {
   return ImportResult(isStrava ? 'Strava' : 'CSV', out);
 }
 
-/// Kalori bilinmiyorsa kabaca 70 kg için tahmin
+/// Rough calorie estimate for 70 kg when unknown
 double _estimateKcal(double km, int sec) =>
     km * 70 * (km / (sec / 3600) > 7.5 ? 1.0 : 0.75);
 
 // ---------------------------------------------------------------------------
-// Apple Sağlık (export.xml)
+// Apple Health (export.xml)
 // ---------------------------------------------------------------------------
 
 Map<String, String> _attrs(String s) => {
@@ -418,7 +418,7 @@ List<WorkoutSession> parseTcx(String text) {
         maxHr = max(maxHr, int.tryParse(_text(mx, 'Value') ?? '') ?? 0);
       }
     }
-    // Trackpoint'lerden 5 sn'lik hız/nabız örnekleri
+    // 5 s speed/heart rate samples from trackpoints
     final speeds = <double>[];
     final hrs = <int>[];
     DateTime? lastT;
@@ -539,7 +539,7 @@ List<WorkoutSession> parseGpx(String text) {
 }
 
 // ---------------------------------------------------------------------------
-// StrideFree yedeği
+// StrideFree backup
 // ---------------------------------------------------------------------------
 
 String buildBackup({
@@ -584,7 +584,7 @@ ImportResult parseBackup(String text) {
 }
 
 // ---------------------------------------------------------------------------
-// TCX dışa aktarma (Strava, Garmin Connect vb. yüklemek için)
+// TCX export (for uploading to Strava, Garmin Connect, etc.)
 // ---------------------------------------------------------------------------
 
 String buildTcx(WorkoutSession s) {
@@ -645,7 +645,7 @@ String buildTcx(WorkoutSession s) {
                     b.element(
                       'Track',
                       nest: () {
-                        // Örneklerden kümülatif mesafe; toplam mesafeye ölçeklenir.
+                        // Cumulative distance from samples; scaled to the total distance.
                         final raw = <double>[0];
                         for (final v in s.speedSamples) {
                           raw.add(raw.last + v / 3.6 * 5);

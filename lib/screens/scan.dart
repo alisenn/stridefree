@@ -1,4 +1,4 @@
-// Bluetooth cihaz tarama ekranı (koşu bandı veya nabız bandı).
+// Bluetooth device scan screen (treadmill or heart rate strap).
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -11,7 +11,7 @@ import '../fitshow.dart';
 
 enum ScanKind { treadmill, heartRate }
 
-/// Seçilen cihazı döndürür.
+/// Returns the selected device.
 Future<BluetoothDevice?> showScanSheet(BuildContext context, ScanKind kind) {
   return showModalBottomSheet<BluetoothDevice>(
     context: context,
@@ -40,7 +40,7 @@ class _ScanSheetState extends State<_ScanSheet> {
       ? [ftmsService, ...fitshowServices]
       : [hrService];
 
-  /// 'FTMS', 'FitShow', 'Nabız' veya null
+  /// 'FTMS', 'FitShow', 'Nabız' (heart rate) or null
   String? matchLabel(ScanResult r) {
     final uu = r.advertisementData.serviceUuids;
     if (widget.kind == ScanKind.heartRate) {

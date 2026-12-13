@@ -1,4 +1,4 @@
-"""store/screenshots/tr/*.png dosyalarını App Store sürüm yerelleştirmesine yükler."""
+"""Uploads store/screenshots/tr/*.png to the App Store version localization."""
 import hashlib, pathlib, sys, urllib.request
 from asc import call
 
@@ -10,7 +10,7 @@ st, js = call("POST", "/v1/appScreenshotSets", {"data": {"type": "appScreenshotS
     "attributes": {"screenshotDisplayType": DISPLAY},
     "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": VER_LOC}}}}})
 if st >= 300:
-    print("set oluşturulamadı", st, js.get("errors")); sys.exit(1)
+    print("could not create screenshot set", st, js.get("errors")); sys.exit(1)
 set_id = js["data"]["id"]
 
 for f in files:
@@ -19,7 +19,7 @@ for f in files:
         "attributes": {"fileName": f.name, "fileSize": len(data)},
         "relationships": {"appScreenshotSet": {"data": {"type": "appScreenshotSets", "id": set_id}}}}})
     if st >= 300:
-        print("HATA", f.name, js.get("errors")); continue
+        print("ERROR", f.name, js.get("errors")); continue
     sid = js["data"]["id"]
     for op in js["data"]["attributes"]["uploadOperations"]:
         chunk = data[op["offset"]: op["offset"] + op["length"]]
@@ -28,4 +28,4 @@ for f in files:
         urllib.request.urlopen(req).read()
     st, js = call("PATCH", f"/v1/appScreenshots/{sid}", {"data": {"type": "appScreenshots", "id": sid,
         "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}})
-    print("OK" if st < 300 else f"HATA {st}", f.name)
+    print("OK" if st < 300 else f"ERROR {st}", f.name)

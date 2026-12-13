@@ -1,4 +1,4 @@
-// Uygulama durumu: ayarlar, programlar, geçmiş, cihazlar ve aktif antrenman.
+// App state: settings, programs, history, devices and the active workout.
 import 'dart:async';
 import 'dart:convert';
 
@@ -21,8 +21,8 @@ class SettingsStore extends ChangeNotifier {
   double weightKg = prefs.getDouble('weight') ?? 75;
   double heightCm = prefs.getDouble('height') ?? 170;
 
-  /// Başlarken uygulamanın 3 sn geri sayımı. null = henüz sorulmadı (sayar).
-  /// Bant zaten kendi geri sayımını yapıyorsa kapatılabilir.
+  /// The app's 3 s countdown on start. null = not asked yet (counts down).
+  /// Can be turned off if the treadmill already does its own countdown.
   bool? appCountdown = prefs.getBool('countdown');
 
   void setAppCountdown(bool v) {
@@ -37,10 +37,10 @@ class SettingsStore extends ChangeNotifier {
   bool fitshowMiles = prefs.getBool('fsMiles') ?? false;
   bool preferFitShow = prefs.getBool('fsPrefer') ?? false;
 
-  /// Arayüz dili: 'system', 'tr' veya 'en'.
+  /// UI language: 'system', 'tr' or 'en'.
   String language = prefs.getString('lang') ?? 'system';
 
-  /// Kayıtlı dil seçimini l10n katmanına uygular.
+  /// Applies the saved language choice to the l10n layer.
   void applyLanguage() {
     langOverride = switch (language) {
       'tr' => AppLang.tr,
@@ -55,16 +55,16 @@ class SettingsStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Motorlu eğimi olmayan, ön ayakları kaldırılarak eğim verilen bantlar için.
+  /// For treadmills without motorized incline, inclined by raising the front feet.
   bool manualInclineEnabled = prefs.getBool('manIncEnabled') ?? false;
 
-  /// Eğim ayakları şu an takılı mı (antrenman ekranından açılıp kapatılır).
+  /// Whether the incline feet are currently attached (toggled from the workout screen).
   bool manualInclineActive = prefs.getBool('manIncActive') ?? true;
 
-  /// Ayaklar takılıyken bandın eğimi (%).
+  /// Treadmill incline (%) with the feet attached.
   double manualInclinePct = prefs.getDouble('manIncPct') ?? 5;
 
-  /// Manuel eğim kullanılıyorsa değeri, değilse null.
+  /// The manual incline value if in use, otherwise null.
   double? get manualIncline =>
       manualInclineEnabled && manualInclineActive ? manualInclinePct : null;
 
@@ -131,7 +131,7 @@ class SettingsStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Nabız bölgesi 1..5 (0 = veri yok)
+  /// Heart rate zone 1..5 (0 = no data)
   int hrZone(int? hr) {
     if (hr == null || hr <= 0) return 0;
     final p = hr / maxHr;
@@ -225,8 +225,8 @@ class HistoryStore extends ChangeNotifier {
     _save();
   }
 
-  /// Aynı antrenman zaten varsa (başlangıç ±2 dk ve benzer süre) atlar.
-  /// Eklenen sayısını döndürür.
+  /// Skips a workout that already exists (start within ±2 min and similar duration).
+  /// Returns the number added.
   int importMany(Iterable<WorkoutSession> incoming) {
     var added = 0;
     for (final s in incoming) {
@@ -244,7 +244,7 @@ class HistoryStore extends ChangeNotifier {
     return added;
   }
 
-  /// Bu haftanın (Pazartesi başlangıçlı) günlük km toplamları
+  /// Daily km totals for this week (starting Monday)
   List<double> thisWeekKm() {
     final now = DateTime.now();
     final monday = DateTime(
@@ -264,7 +264,7 @@ class HistoryStore extends ChangeNotifier {
   double get totalKcal => sessions.fold(0.0, (a, s) => a + s.kcal);
   int get totalSec => sessions.fold(0, (a, s) => a + s.durationSec);
 
-  /// Art arda antrenman yapılan gün serisi
+  /// Streak of consecutive workout days
   int get streakDays {
     if (sessions.isEmpty) return 0;
     final days = sessions
@@ -295,7 +295,7 @@ class DeviceManager extends ChangeNotifier {
   String? error;
   bool busy = false;
 
-  /// Antrenman sürerken true: bağlantı koparsa otomatik yeniden bağlanmayı dener.
+  /// True during a workout: tries to reconnect automatically if the connection drops.
   bool keepAlive = false;
   bool reconnecting = false;
   Future<Treadmill> Function()? _lastMake;
@@ -358,7 +358,7 @@ class DeviceManager extends ChangeNotifier {
     return ok;
   }
 
-  /// Antrenman sırasında bağlantı koparsa 2 dakika boyunca 5 sn arayla yeniden dener.
+  /// If the connection drops during a workout, retries every 5 s for 2 minutes.
   Future<void> _reconnectLoop() async {
     if (reconnecting) return;
     reconnecting = true;
@@ -437,7 +437,7 @@ class WorkoutController extends ChangeNotifier {
   late final AppLifecycleListener _lifecycle;
 
   WorkoutController(this.dev, this.settings, this.history) {
-    // Uygulama arka plana giderken anında kaydet.
+    // Save immediately when the app goes to the background.
     _lifecycle = AppLifecycleListener(
       onHide: _autosave,
       onPause: _autosave,
@@ -464,21 +464,21 @@ class WorkoutController extends ChangeNotifier {
   double _hrSum = 0, _hrWeight = 0;
   int _maxHr = 0;
 
-  /// Bağlantı kopması yüzünden otomatik duraklatıldı
+  /// Auto-paused because the connection dropped
   bool pausedByDisconnect = false;
 
-  /// Başla/Devam'dan sonra bant hâlâ duruyor (komutlar tutmadı ya da bant
-  /// kendi düğmesiyle başlatılmayı bekliyor): ekranda yol gösterici uyarı çıkar.
+  /// The treadmill is still stopped after Start/Resume (commands didn't take or it
+  /// is waiting to be started with its own button): show a guiding warning.
   bool beltNotMoving = false;
 
-  // Başlangıçtan sonraki kısa süre içinde bant durursa hız komutunu tekrar gönder:
-  // birçok FTMS bant Start sonrası geri sayımda gelen hız komutunu yok sayar.
+  // If the treadmill stops shortly after start, resend the speed command:
+  // many FTMS treadmills ignore speed commands sent during the post-Start countdown.
   DateTime? _kickUntil;
   DateTime? _lastKick;
 
-  /// Başla/Devam anı. İlk 6 sn boyunca hız/eğim, bant hedefi raporlasa bile
-  /// yeniden gönderilir: bazı bantlar sayaç bitmeden hedefi yankılar ama
-  /// motoru ancak birkaç saniye sonra hedefe getirir.
+  /// Moment of Start/Resume. For the first 6 s, speed/incline are resent even if
+  /// the treadmill reports the target: some echo the target before the countdown ends
+  /// but only bring the motor to it a few seconds later.
   DateTime? _kickFrom;
 
   Timer? _timer;
@@ -488,16 +488,16 @@ class WorkoutController extends ChangeNotifier {
   int? _lastDeviceElapsed;
   DateTime? _lastDataAt;
 
-  // iOS uygulamayı arka planda askıya alır (Bluetooth arka plan modu yok).
-  // Geri dönüldüğünde aradaki süre bandın kendi sayaçlarından telafi edilir.
-  static const _gapThreshold = 15.0; // sn
-  double _pendingGap = 0; // telafi edilmeyi bekleyen askı süresi
-  double _lastV = 0, _lastInc = 0; // askıya alınmadan önceki hız/eğim
+  // iOS suspends the app in the background (no Bluetooth background mode).
+  // On return, the gap is made up from the treadmill's own counters.
+  static const _gapThreshold = 15.0; // s
+  double _pendingGap = 0; // suspended time waiting to be made up
+  double _lastV = 0, _lastInc = 0; // speed/incline before suspension
   int? _lastDeviceSteps;
   bool _usingDeviceSteps = false;
   DateTime? _startTime;
 
-  // Süre gerçek saatten hesaplanır: uygulama bir süre uyusa bile kayma olmaz.
+  // Duration is computed from the wall clock: no drift even if the app sleeps.
   double _accumSec = 0;
   DateTime? _runningSince;
   DateTime? _lastTick;
@@ -506,8 +506,8 @@ class WorkoutController extends ChangeNotifier {
 
   double get speed => dev.last.speedKmh ?? 0;
 
-  /// Manuel eğim açıksa bandın bildirdiği değer yerine onu kullan
-  /// (bu tür bantlar eğimi bilmez, genelde 0 bildirir).
+  /// If manual incline is on, use it instead of the treadmill's reported value
+  /// (such treadmills don't know the incline and usually report 0).
   double get incline =>
       settings.manualIncline ?? dev.last.inclinePct ?? targetIncline;
   int? get hr => dev.heartRate;
@@ -543,7 +543,7 @@ class WorkoutController extends ChangeNotifier {
     return end - elapsed;
   }
 
-  /// 0..1 – hedefe / programa göre ilerleme (serbest koşuda null)
+  /// 0..1 – progress toward the goal / program (null in a free run)
   double? get progress {
     if (program != null) return (elapsed / program!.totalSec).clamp(0, 1);
     return switch (goal.type) {
@@ -560,7 +560,7 @@ class WorkoutController extends ChangeNotifier {
           ? tx('Serbest Koşu', 'Free Run')
           : '${tx('Hedef', 'Goal')}: ${goal.label}');
 
-  // ---------------- akış ----------------
+  // ---------------- flow ----------------
 
   Future<void> begin({WorkoutProgram? program, Goal goal = Goal.none}) async {
     if (dev.treadmill == null || active) return;
@@ -569,9 +569,9 @@ class WorkoutController extends ChangeNotifier {
     _reset();
     WakelockPlus.enable().catchError((_) {});
     if (settings.appCountdown == false) {
-      // Bant kendi geri sayımını yapıyor: uygulama beklemeden başlatır.
+      // The treadmill does its own countdown: the app starts without waiting.
       countdown = 0;
-      // Ekran bandın komut yanıtlarını beklemeden açılsın.
+      // Open the screen without waiting for the treadmill's command responses.
       unawaited(_startRunning());
       return;
     }
@@ -652,11 +652,11 @@ class WorkoutController extends ChangeNotifier {
         ? 0.0
         : now.difference(_lastDataAt!).inMilliseconds / 1000;
     _lastDataAt = now;
-    // Bağlantı koptuysa da bant saymaya devam etmiş olabilir: yeniden bağlanınca say.
+    // The treadmill may have kept counting while disconnected: count it on reconnect.
     final counting = state == RunState.running || pausedByDisconnect;
 
-    // Askıdan dönüş: bandın süre sayacı ne kadar ilerlediyse o kadarını telafi et
-    // (bant o arada durduysa süre sayacı da durur, fazla sayılmaz).
+    // Back from suspension: make up as much as the treadmill's time counter advanced
+    // (if it stopped meanwhile, its counter stopped too, so nothing is overcounted).
     if (state == RunState.running && sinceData > _gapThreshold) {
       final e = d.elapsedS;
       final last = _lastDeviceElapsed;
@@ -664,7 +664,7 @@ class WorkoutController extends ChangeNotifier {
       if (e != null && last != null && e >= last) {
         ran = (e - last).toDouble().clamp(0.0, sinceData);
       } else {
-        // Bant süre bildirmiyor: hâlâ dönüyorsa tüm arayı say, durduysa sayma.
+        // Treadmill doesn't report time: count the whole gap if still moving, else none.
         ran = (d.speedKmh ?? 0) >= 0.5 ? sinceData : 0;
       }
       _creditGap(ran);
@@ -675,7 +675,7 @@ class WorkoutController extends ChangeNotifier {
     if (dist != null) {
       if (counting && _lastDeviceDist != null) {
         final delta = dist - _lastDeviceDist!;
-        // 25 km/s'i aşan sıçramalar sayaç sıfırlanması/bozuk veridir.
+        // Jumps above 25 km/h are counter resets/corrupt data.
         final maxDelta = 7 * (sinceData < 1 ? 1 : sinceData) + 100;
         if (delta >= 0 && delta <= maxDelta) {
           distanceM += delta;
@@ -698,7 +698,7 @@ class WorkoutController extends ChangeNotifier {
     }
   }
 
-  /// Adım bandın sayacından değil tahminden mi geliyor
+  /// Whether steps come from an estimate rather than the treadmill's counter
   bool get stepsEstimated => !_usingDeviceSteps;
 
   void _tick() {
@@ -708,10 +708,10 @@ class WorkoutController extends ChangeNotifier {
     }
     if (state != RunState.running) return;
 
-    // Bant bağlantısı koptuysa otomatik duraklat (süre ve mesafe saymayı bırak).
+    // Auto-pause if the treadmill disconnected (stop counting time and distance).
     if (dev.treadmill == null) {
-      // Askıdayken koptuysa bandın sayaçları okunamaz: aradaki süreyi son hızla
-      // say (en fazla 1 saat).
+      // If it dropped while suspended, the counters can't be read: count the gap at
+      // the last speed (max 1 hour).
       if (_pendingGap > 0) _creditGap(_pendingGap.clamp(0, 3600).toDouble());
       _pauseClock();
       state = RunState.paused;
@@ -728,8 +728,8 @@ class WorkoutController extends ChangeNotifier {
     elapsed = _elapsedNow();
     _kickIfStalled(now);
     if (dt > _gapThreshold) {
-      // Uygulama askıdaydı. Mesafeyi burada tahmin etme; bandın sayaçları gelince
-      // _onData telafi eder (veri gelmeden bağlantı koparsa yukarıda son hızla).
+      // The app was suspended. Don't estimate distance here; _onData makes it up
+      // when counters arrive (if it disconnects first, at the last speed above).
       final dataAlreadyBack =
           _lastDataAt != null &&
           now.difference(_lastDataAt!).inMilliseconds / 1000 < dt;
@@ -814,7 +814,7 @@ class WorkoutController extends ChangeNotifier {
     _lastTick = _runningSince;
   }
 
-  /// Askıdaki [sec] saniyeyi askıdan önceki hız ve eğimle ekle.
+  /// Add [sec] suspended seconds using the pre-suspension speed and incline.
   void _creditGap(double sec) {
     _pendingGap = 0;
     if (sec <= 0 || _lastV < 0.5) return;
@@ -828,10 +828,10 @@ class WorkoutController extends ChangeNotifier {
     }
   }
 
-  /// ACSM metabolik denklemleri – kilonuza göre kalori
+  /// ACSM metabolic equations – calories based on your weight
   double _kcalPerSec(double kmh, double inclinePct) {
     if (kmh < 0.5) return 0;
-    final v = kmh * 1000 / 60; // m/dk
+    final v = kmh * 1000 / 60; // m/min
     final g = inclinePct / 100;
     final vo2 = kmh < 8
         ? 0.1 * v + 1.8 * v * g + 3.5
@@ -856,25 +856,25 @@ class WorkoutController extends ChangeNotifier {
     beltNotMoving = false;
   }
 
-  /// Testler için: hız/eğim tekrar penceresini [at] anında aç ve adımla.
+  /// For tests: open the speed/incline resend window at [at] and step it.
   @visibleForTesting
   void debugArmKick(DateTime at, {bool force = true}) =>
       _armKick(at: at, force: force);
   @visibleForTesting
   void debugKick(DateTime now) => _kickIfStalled(now);
 
-  /// Başla/Devam/bölüm değişiminden sonraki 20 sn içinde bant hedef hıza
-  /// (ve eğime) gelmediyse komutu 3 sn'de bir yeniden gönderir. Birçok bant
-  /// kendi geri sayımı sırasında gelen komutu yok sayıp en düşük hızla başlar.
-  /// Hedefe bir kez ulaşınca durur; böylece sonradan konsoldan yapılan
-  /// ayarlarla çakışmaz. 20 sn sonunda bant hâlâ duruyorsa uyarı gösterir.
+  /// If the treadmill hasn't reached the target speed (and incline) within 20 s
+  /// of Start/Resume/segment change, resends the command every 3 s. Many treadmills
+  /// ignore commands during their own countdown and start at minimum speed.
+  /// Stops once the target is reached, so it won't fight later console
+  /// adjustments. Shows a warning if the treadmill is still stopped after 20 s.
   void _kickIfStalled(DateTime now) {
     final t = dev.treadmill;
     if (speed >= 0.5) beltNotMoving = false;
     final until = _kickUntil;
     if (until == null || t == null || targetSpeed <= 0) return;
 
-    // İlk 6 sn: bant hedefi yankılasa bile komutu yeniden gönder.
+    // First 6 s: resend the command even if the treadmill echoes the target.
     final forcing =
         _kickFrom != null && now.difference(_kickFrom!).inSeconds <= 6;
     final reportedIncline = dev.last.inclinePct;
@@ -923,7 +923,7 @@ class WorkoutController extends ChangeNotifier {
   void nudgeSpeed(int dir) => setSpeed(targetSpeed + dir * settings.speedStep);
   void nudgeIncline(int dir) => setIncline(targetIncline + dir);
 
-  /// Duraklat / devam. Bant bağlı değilse devam edemez (false döner).
+  /// Pause / resume. Can't resume if the treadmill isn't connected (returns false).
   Future<bool> togglePause() async {
     final t = dev.treadmill;
     if (state == RunState.running) {
@@ -969,7 +969,7 @@ class WorkoutController extends ChangeNotifier {
     );
   }
 
-  /// Devam eden antrenmanı telefona yazar; uygulama öldürülse bile kaybolmaz.
+  /// Writes the ongoing workout to the phone so it survives the app being killed.
   void _autosave() {
     if (state != RunState.running && state != RunState.paused) return;
     if (state == RunState.running) elapsed = _elapsedNow();
@@ -980,7 +980,7 @@ class WorkoutController extends ChangeNotifier {
 
   void _clearAutosave() => prefs.remove(_kActiveWorkout);
 
-  /// Bitirir, kaydeder ve oturumu döndürür (çok kısa ise kaydetmez).
+  /// Finishes, saves and returns the session (doesn't save if too short).
   WorkoutSession? finish() {
     if (state == RunState.idle) return null;
     if (state == RunState.running) _pauseClock();
@@ -1007,9 +1007,9 @@ class WorkoutController extends ChangeNotifier {
 
   WorkoutSession? lastFinished;
 
-  // ---------------- kurtarma ----------------
+  // ---------------- recovery ----------------
 
-  /// Önceki çalıştırmada yarım kalmış (uygulama kapanmış) antrenman.
+  /// Workout left unfinished in the previous run (the app was closed).
   WorkoutSession? get recoverable {
     if (active) return null;
     final raw = prefs.getString(_kActiveWorkout);

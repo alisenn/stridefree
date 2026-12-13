@@ -1,4 +1,4 @@
-// Programlar: hazır antrenmanlar + sınırsız özel program editörü.
+// Programs: preset workouts + unlimited custom program editor.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
