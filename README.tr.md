@@ -16,7 +16,9 @@ ve tüm antrenmanlarınızı saklayın — hepsi cihazınızda, hepsi ücretsiz.
 [![PR'lar açık](https://img.shields.io/badge/PR-a%C3%A7%C4%B1k-brightgreen?style=flat-square)](#-katk%C4%B1da-bulunun)
 [![GitHub yıldızları](https://img.shields.io/github/stars/alisenn/stridefree?style=flat-square&color=yellow)](https://github.com/alisenn/stridefree/stargazers)
 
-> **📱 Android test kullanıcısı arıyorum!** StrideFree'nin Google Play'de herkese açılması için birkaç test kullanıcısı daha gerekiyor. Gmail adresinizi **canykimy@gmail.com**'a yazın, ekleyeyim. iOS sürümü App Store incelemesinde.
+> **📱 Android test kullanıcısı arıyorum!** StrideFree'nin Google Play'de herkese açılması için birkaç test kullanıcısı daha gerekiyor. Gmail adresinizi **canykimy@gmail.com**'a yazın, ekleyeyim. **iOS sürümü yayında:** [App Store'dan indirin](https://apps.apple.com/app/id6836717829).
+
+[![App Store'dan indirin](https://img.shields.io/badge/App%20Store-%C4%B0ndir-0D96F6?style=for-the-badge&logo=apple&logoColor=white)](https://apps.apple.com/app/id6836717829)
 
 ### [▶ Tarayıcıda deneyin](https://alisenn.github.io/stridefree/)
 <sub>Sanal bant bağlamak için <b>Demo</b>'ya dokunun — cihaz gerekmez.</sub>
@@ -112,7 +114,7 @@ Koşu bantlarının çoğu, programları, geçmişi hatta basit hız kontrolün�
 
 | Platform | Durum |
 | --- | --- |
-| **iOS** | App Store incelemesinde |
+| **iOS** | [App Store](https://apps.apple.com/app/id6836717829) (iPhone) |
 | **Android** | Google Play kapalı testte — herkese açık sürüm yakında |
 | **Web demo** | [alisenn.github.io/stridefree](https://alisenn.github.io/stridefree/) — Demo modu her tarayıcıda; gerçek bant Chrome / Edge'de Web Bluetooth ile |
 | **Diğerleri** | [Kaynaktan derleyin](#-kaynaktan-derleme) |

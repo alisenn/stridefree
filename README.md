@@ -16,7 +16,9 @@ and keep every workout — all on your device, all for free.
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square)](#-contributing)
 [![GitHub stars](https://img.shields.io/github/stars/alisenn/stridefree?style=flat-square&color=yellow)](https://github.com/alisenn/stridefree/stargazers)
 
-> **📱 Android testers wanted!** Google Play needs a few more testers before StrideFree can go public. Email your Gmail address to **canykimy@gmail.com** and I'll add you. iOS is in App Store review.
+> **📱 Android testers wanted!** Google Play needs a few more testers before StrideFree can go public. Email your Gmail address to **canykimy@gmail.com** and I'll add you. **iOS is out:** [get it on the App Store](https://apps.apple.com/app/id6836717829).
+
+[![Download on the App Store](https://img.shields.io/badge/App%20Store-Download-0D96F6?style=for-the-badge&logo=apple&logoColor=white)](https://apps.apple.com/app/id6836717829)
 
 ### [▶ Try it in your browser](https://alisenn.github.io/stridefree/)
 <sub>Tap <b>Demo</b> to connect a simulated treadmill — no hardware needed.</sub>
@@ -114,7 +116,7 @@ FTMS is tried first; you can prefer FitShow in **Profile**. Some FitShow modules
 
 | Platform | Status |
 | --- | --- |
-| **iOS** | In App Store review |
+| **iOS** | [App Store](https://apps.apple.com/app/id6836717829) (iPhone) |
 | **Android** | Google Play closed testing — public release soon |
 | **Web demo** | [alisenn.github.io/stridefree](https://alisenn.github.io/stridefree/) — Demo mode in any browser; real treadmills via Web Bluetooth in Chrome / Edge |
 | **Everything else** | [Build from source](#-build-from-source) |
