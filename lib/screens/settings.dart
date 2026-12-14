@@ -303,7 +303,7 @@ class _DiagnosticsCardState extends State<_DiagnosticsCard> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: Text(l10n.delete),
+            child: Text(l10n.diagnosticLogDeleteConfirm),
           ),
         ],
       ),
