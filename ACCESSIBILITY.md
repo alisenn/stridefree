@@ -8,7 +8,7 @@ StrideFree should be usable by everyone who uses a treadmill — including peopl
 - **System text size.** The app follows your phone's font size; metric tiles shrink their contents instead of cutting text off.
 - **Big touch targets.** Speed and incline controls use large +/– buttons and one-tap presets, so you don't need precise taps while moving.
 - **Not color-only.** Heart-rate zones are shown with a colour *and* the zone name (e.g. "HR · Warm-up").
-- **Three languages.** English, Turkish and Spanish, following the phone's language.
+- **Three languages.** English, Turkish and Spanish, following the phone's language. The picker lists every language by its own name so you can find yours even if the app opens in another one.
 - **Platform widgets.** The app uses standard Material components, which come with basic screen-reader labels on Android (TalkBack), iOS (VoiceOver) and the web.
 
 ## Known limitations

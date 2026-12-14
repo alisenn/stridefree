@@ -20,15 +20,7 @@ class SettingsScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
           _Section(l10n.language, [
-            SegmentedButton<String>(
-              segments: [
-                ButtonSegment(value: 'system', label: Text(l10n.system)),
-                const ButtonSegment(value: 'tr', label: Text('Türkçe')),
-                const ButtonSegment(value: 'en', label: Text('English')),
-              ],
-              selected: {s.language},
-              onSelectionChanged: (v) => s.setLanguage(v.first),
-            ),
+            _LanguageTile(current: s.language, onChanged: s.setLanguage),
           ]),
           _Section(l10n.profile, [
             _Row(
@@ -102,9 +94,12 @@ class SettingsScreen extends StatelessWidget {
                   ButtonSegment(value: 0.5, label: Text('0.5')),
                   ButtonSegment(value: 1.0, label: Text('1.0')),
                 ],
+                showSelectedIcon: false,
                 selected: {s.speedStep},
                 onSelectionChanged: (v) => s.update(step: v.first),
               ),
+              // The three-part button does not fit next to the label on narrow phones.
+              stacked: true,
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -199,6 +194,72 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
+/// Supported language codes (stored values).
+const _langCodes = ['system', 'tr', 'en', 'es'];
+
+/// Language names are shown in their own language so users can find theirs even
+/// if the app opens in another language.
+String _langName(String code) => switch (code) {
+  'tr' => 'Türkçe',
+  'en' => 'English',
+  'es' => 'Español',
+  _ => l10n.system,
+};
+
+/// Language picker: a radio list dialog instead of a SegmentedButton so the
+/// picker scales to more languages (see ACCESSIBILITY.md).
+class _LanguageTile extends StatelessWidget {
+  final String current;
+  final ValueChanged<String> onChanged;
+
+  const _LanguageTile({required this.current, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.translate),
+      title: Text(l10n.language),
+      subtitle: Text(
+        current == 'system'
+            ? '${_langName('system')} · ${_langName(l10n.localeName)}'
+            : _langName(current),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _pick(context),
+    );
+  }
+
+  Future<void> _pick(BuildContext context) async {
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: Text(l10n.language),
+        children: [
+          RadioGroup<String>(
+            groupValue: current,
+            onChanged: (v) => Navigator.pop(c, v),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final code in _langCodes)
+                  RadioListTile<String>(
+                    value: code,
+                    title: Text(_langName(code)),
+                    subtitle: code == 'system'
+                        ? Text(l10n.phoneLanguage)
+                        : null,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (picked != null && picked != current) onChanged(picked);
+  }
+}
+
 class _Section extends StatelessWidget {
   final String title;
   final List<Widget> children;
@@ -226,16 +287,43 @@ class _Section extends StatelessWidget {
 class _Row extends StatelessWidget {
   final String label;
   final Widget child;
-  const _Row(this.label, this.child);
+
+  /// Stack the label and control when they do not fit side by side.
+  final bool stacked;
+
+  const _Row(this.label, this.child, {this.stacked = false});
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      children: [
-        Expanded(child: Text(label)),
-        child,
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final padding = const EdgeInsets.symmetric(vertical: 4);
+    if (!stacked) {
+      return Padding(
+        padding: padding,
+        child: Row(
+          children: [
+            Expanded(child: Text(label)),
+            child,
+          ],
+        ),
+      );
+    }
+    // On narrow screens the label goes above the control; on wide screens they
+    // stay side by side.
+    return Padding(
+      padding: padding,
+      child: LayoutBuilder(
+        builder: (context, c) => c.maxWidth < 420
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [Text(label), const SizedBox(height: 4), child],
+              )
+            : Row(
+                children: [
+                  Expanded(child: Text(label)),
+                  child,
+                ],
+              ),
+      ),
+    );
+  }
 }

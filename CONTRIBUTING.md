@@ -108,9 +108,8 @@ Weblate can push translations as a pull request. After merging, run
    (keep the keys and `@key` metadata) and set `"@@locale": "<code>"`.
 2. Run `flutter gen-l10n` (or `flutter pub get`); the new locale is picked up
    automatically and becomes available in `AppLocalizations.supportedLocales`.
-3. Add it to the picker: add a `ButtonSegment` for the language in
-   `lib/screens/settings.dart` (the current `SegmentedButton`), labelled with its
-   native name.
+3. Add it to the picker: add the code to `_langCodes` and its native name to
+   `_langName` in `lib/screens/settings.dart`.
 4. Add the code to `ios/Runner/Info.plist` → `CFBundleLocalizations`.
 
 ## Releases (maintainers)
