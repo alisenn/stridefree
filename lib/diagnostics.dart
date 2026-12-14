@@ -3,6 +3,7 @@
 // The log is deliberately written as plain text so it can be inspected and
 // shared easily. It lives in the app's private storage; the settings screen
 // provides export and delete actions.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -19,18 +20,29 @@ class DiagnosticsLog {
   DiagnosticsLog({
     Future<Directory> Function()? directoryProvider,
     Future<String> Function()? headerBuilder,
+    this.maxBytes = defaultMaxBytes,
   }) : _directoryProvider = directoryProvider ?? _defaultDirectory,
        _headerBuilder = headerBuilder ?? _defaultHeader;
 
   static final DiagnosticsLog instance = DiagnosticsLog();
 
+  /// The log is capped at 10 MiB, matching the reference implementation.
+  static const defaultMaxBytes = 10 * 1024 * 1024;
   static const _fileName = 'stridefree_diagnostics.txt';
 
   final Future<Directory> Function() _directoryProvider;
   final Future<String> Function() _headerBuilder;
 
+  /// Maximum file size. Logging stops before a line would exceed it.
+  final int maxBytes;
+
+  /// Called once when [maxBytes] is reached. The logger is already disabled.
+  void Function()? onLimitReached;
+
   IOSink? _sink;
   bool _enabled = false;
+  bool _limitReached = false;
+  int _bytesWritten = 0;
   Future<void> _writes = Future.value();
 
   /// True while new events are being written to the log.
@@ -138,9 +150,32 @@ class DiagnosticsLog {
     final line = formatLine(DateTime.now(), tag, message);
     _writes = _writes
         .then((_) async {
+          if (!_enabled || _limitReached) return;
           final sink = _sink;
           if (sink == null) return;
+          final bytes = utf8.encode('$line\n').length;
+          if (_bytesWritten + bytes > maxBytes) {
+            _limitReached = true;
+            _enabled = false;
+            _sink = null;
+            try {
+              sink.writeln(
+                formatLine(
+                  DateTime.now(),
+                  'LOG',
+                  'size limit reached; logging stopped',
+                ),
+              );
+              await sink.flush();
+              await sink.close();
+            } catch (_) {
+              // The diagnostic log must not affect the app.
+            }
+            onLimitReached?.call();
+            return;
+          }
           sink.writeln(line);
+          _bytesWritten += bytes;
           await sink.flush();
         })
         .catchError((Object _) {});
@@ -162,8 +197,10 @@ class DiagnosticsLog {
       mode: append ? FileMode.append : FileMode.write,
     );
     _sink = sink;
+    _limitReached = false;
     sink.writeln(header);
     await sink.flush();
+    _bytesWritten = await file.length();
   }
 
   Future<void> _closeSink() async {

@@ -72,6 +72,32 @@ void main() {
     expect(text, contains('after restart'));
   });
 
+  test('stops at the size limit and notifies once', () async {
+    final dir = await Directory.systemTemp.createTemp('stridefree_diag_');
+    var limitCalls = 0;
+    final log = DiagnosticsLog(
+      directoryProvider: () async => dir,
+      headerBuilder: () async => 'TEST HEADER',
+      maxBytes: 400,
+    );
+    log.onLimitReached = () => limitCalls++;
+    addTearDown(() async {
+      await log.deleteLog();
+      if (await dir.exists()) await dir.delete(recursive: true);
+    });
+
+    expect(await log.startNewSession(), isTrue);
+    for (var i = 0; i < 40; i++) {
+      log.event('BLE', 'line $i ${'x' * 40}');
+    }
+    await log.flush();
+
+    expect(log.isEnabled, isFalse);
+    expect(limitCalls, 1);
+    final text = await log.readLogText();
+    expect(text, contains('size limit reached'));
+  });
+
   test('diagnostic logging preference is persisted', () async {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
