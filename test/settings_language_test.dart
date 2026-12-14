@@ -50,7 +50,7 @@ void main() {
       expect(find.text('Idioma'), findsNWidgets(2)); // section + tile title
       expect(find.text('Español'), findsOneWidget);
       expect(find.text('Diagnóstico'), findsOneWidget);
-      expect(find.text('Registro de conexión'), findsOneWidget);
+      expect(find.text('Registro de diagnóstico'), findsOneWidget);
       expect(find.text('Acerca de'), findsOneWidget);
     },
   );
