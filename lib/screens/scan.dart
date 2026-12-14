@@ -44,18 +44,16 @@ class _ScanSheetState extends State<_ScanSheet> {
   String? matchLabel(ScanResult r) {
     final uu = r.advertisementData.serviceUuids;
     if (widget.kind == ScanKind.heartRate) {
-      return uu.contains(hrService)
-          ? tx('Nabız sensörü', 'Heart-rate sensor')
-          : null;
+      return uu.contains(hrService) ? l10n.heartRateSensor : null;
     }
-    if (uu.contains(ftmsService)) return tx('FTMS uyumlu', 'FTMS compatible');
+    if (uu.contains(ftmsService)) return l10n.ftmsCompatible;
     final n =
         (r.device.platformName.isNotEmpty
                 ? r.device.platformName
                 : r.advertisementData.advName)
             .toUpperCase();
     if (fitshowServices.any(uu.contains) || n.startsWith('FS-')) {
-      return tx('FitShow protokolü', 'FitShow protocol');
+      return l10n.fitshowProtocol;
     }
     return null;
   }
@@ -76,14 +74,7 @@ class _ScanSheetState extends State<_ScanSheet> {
     setState(() => error = null);
     try {
       if (!await FlutterBluePlus.isSupported) {
-        setState(
-          () => error = tx(
-            'Bu cihaz/tarayıcı Bluetooth LE desteklemiyor. '
-                'Web için Chrome veya Edge kullanın.',
-            'This device/browser does not support Bluetooth LE. '
-                'On the web, use Chrome or Edge.',
-          ),
-        );
+        setState(() => error = l10n.noBluetoothWebHelp);
         return;
       }
       if (!kIsWeb) {
@@ -95,12 +86,7 @@ class _ScanSheetState extends State<_ScanSheet> {
               onTimeout: () => BluetoothAdapterState.unknown,
             );
         if (st != BluetoothAdapterState.on) {
-          setState(
-            () => error = tx(
-              'Bluetooth kapalı veya izin verilmedi. Lütfen açın.',
-              'Bluetooth is off or permission was denied. Please turn it on.',
-            ),
-          );
+          setState(() => error = l10n.bluetoothOffHelp);
           return;
         }
       }
@@ -110,10 +96,7 @@ class _ScanSheetState extends State<_ScanSheet> {
         timeout: const Duration(seconds: 15),
       );
     } catch (e) {
-      setState(
-        () =>
-            error = tx('Tarama başlatılamadı: $e', 'Could not start scan: $e'),
-      );
+      setState(() => error = l10n.couldNotScan(e));
     }
   }
 
@@ -140,8 +123,8 @@ class _ScanSheetState extends State<_ScanSheet> {
             .toList()
           ..sort((a, b) => b.rssi.compareTo(a.rssi));
     final title = widget.kind == ScanKind.treadmill
-        ? tx('Koşu bandı ara', 'Find treadmill')
-        : tx('Nabız bandı ara', 'Find heart-rate strap');
+        ? l10n.findTreadmill
+        : l10n.findHeartRateStrap;
 
     return SafeArea(
       child: SizedBox(
@@ -152,14 +135,8 @@ class _ScanSheetState extends State<_ScanSheet> {
               title: Text(title, style: Theme.of(context).textTheme.titleLarge),
               subtitle: Text(
                 widget.kind == ScanKind.treadmill
-                    ? tx(
-                        'Bandı açın. FTMS ve FitShow modüllü bantlar desteklenir.',
-                        'Turn on the treadmill. Treadmills with FTMS or FitShow modules are supported.',
-                      )
-                    : tx(
-                        'Göğüs bandını takın ya da saatinizde nabız yayınını açın.',
-                        'Put on your chest strap or turn on heart-rate broadcast on your watch.',
-                      ),
+                    ? l10n.scanHint
+                    : l10n.scanHeartRateHint,
               ),
               trailing: scanning
                   ? const SizedBox(
@@ -174,18 +151,8 @@ class _ScanSheetState extends State<_ScanSheet> {
             ),
             SwitchListTile(
               dense: true,
-              title: Text(
-                tx(
-                  'Tüm Bluetooth cihazlarını göster',
-                  'Show all Bluetooth devices',
-                ),
-              ),
-              subtitle: Text(
-                tx(
-                  'Bandınız listede yoksa açın',
-                  'Turn on if your treadmill is not listed',
-                ),
-              ),
+              title: Text(l10n.showAllBluetoothDevices),
+              subtitle: Text(l10n.scanShowAllHelp),
               value: showAll,
               onChanged: (v) async {
                 setState(() => showAll = v);
@@ -202,9 +169,7 @@ class _ScanSheetState extends State<_ScanSheet> {
               child: list.isEmpty
                   ? Center(
                       child: Text(
-                        scanning
-                            ? tx('Aranıyor…', 'Searching…')
-                            : tx('Cihaz bulunamadı', 'No devices found'),
+                        scanning ? l10n.searching : l10n.noDevicesFound,
                         style: TextStyle(color: cs.onSurfaceVariant),
                       ),
                     )

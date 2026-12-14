@@ -47,9 +47,7 @@ ImportResult parseImportFile(String fileName, List<int> bytes) {
   if (lower.endsWith('.csv') || head.contains(',')) {
     return parseCsv(text);
   }
-  throw FormatException(
-    tx('Dosya biçimi tanınmadı.', 'Unrecognized file format.'),
-  );
+  throw FormatException(l10n.unrecognizedFileFormat);
 }
 
 String _id(DateTime t) => 'imp_${t.millisecondsSinceEpoch}';
@@ -232,12 +230,7 @@ ImportResult parseCsv(String text) {
   final cElev = col(['elevation gain', 'tırmanış']);
 
   if (cDate == null || cTime == null) {
-    throw FormatException(
-      tx(
-        'CSV başlıkları tanınmadı. En az "date" ve "duration" (veya "tarih", "süre") sütunları gerekli.',
-        'CSV headers not recognized. At least "date" and "duration" (or "tarih", "süre") columns are required.',
-      ),
-    );
+    throw FormatException(l10n.csvHeadersError);
   }
 
   final out = <WorkoutSession>[];
@@ -266,7 +259,7 @@ ImportResult parseCsv(String text) {
         start: start,
         title: (at(cName)?.trim().isNotEmpty ?? false)
             ? at(cName)!.trim()
-            : tx('İçe aktarılan koşu', 'Imported run'),
+            : l10n.importedRun,
         durationSec: dur,
         distanceKm: km,
         kcal: _num(at(cKcal)) ?? _estimateKcal(km, dur),
@@ -355,15 +348,15 @@ ImportResult parseAppleHealth(String text) {
         maxHr = double.tryParse(s['maximum'] ?? '')?.round();
       }
     }
-    final src = a['sourceName'] ?? tx('Apple Sağlık', 'Apple Health');
+    final src = a['sourceName'] ?? l10n.appleHealth;
     sources[src] = (sources[src] ?? 0) + 1;
     out.add(
       WorkoutSession(
         id: _id(start),
         start: start,
         title: type.contains('Walking')
-            ? tx('Yürüyüş ($src)', 'Walk ($src)')
-            : tx('Koşu ($src)', 'Run ($src)'),
+            ? l10n.walkSource(src)
+            : l10n.runSource(src),
         durationSec: durSec,
         distanceKm: km,
         kcal: kcal > 0 ? kcal : _estimateKcal(km, durSec),
@@ -374,11 +367,7 @@ ImportResult parseAppleHealth(String text) {
       ),
     );
   }
-  return ImportResult(
-    tx('Apple Sağlık', 'Apple Health'),
-    out,
-    sources: sources,
-  );
+  return ImportResult(l10n.appleHealth, out, sources: sources);
 }
 
 // ---------------------------------------------------------------------------
@@ -456,7 +445,7 @@ List<WorkoutSession> parseTcx(String text) {
       WorkoutSession(
         id: _id(start),
         start: start,
-        title: tx('İçe aktarılan koşu', 'Imported run'),
+        title: l10n.importedRun,
         durationSec: sec.round(),
         distanceKm: km,
         kcal: kcal > 0 ? kcal : _estimateKcal(km, sec.round()),
@@ -522,7 +511,7 @@ List<WorkoutSession> parseGpx(String text) {
       WorkoutSession(
         id: _id(first),
         start: first.toLocal(),
-        title: _text(trk, 'name') ?? tx('İçe aktarılan koşu', 'Imported run'),
+        title: _text(trk, 'name') ?? l10n.importedRun,
         durationSec: sec,
         distanceKm: km,
         kcal: _estimateKcal(km, sec),
@@ -558,15 +547,10 @@ String buildBackup({
 ImportResult parseBackup(String text) {
   final j = jsonDecode(text);
   if (j is! Map || j['app'] != 'StrideFree') {
-    throw FormatException(
-      tx(
-        'Bu bir StrideFree yedek dosyası değil.',
-        'This is not a StrideFree backup file.',
-      ),
-    );
+    throw FormatException(l10n.notABackupError);
   }
   return ImportResult(
-    tx('StrideFree yedeği', 'StrideFree backup'),
+    l10n.stridefreeBackup,
     ((j['sessions'] as List?) ?? [])
         .map(
           (e) => WorkoutSession.fromJson(Map<String, dynamic>.from(e as Map)),

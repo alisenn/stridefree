@@ -16,10 +16,10 @@ String _fmtMetric(Metric m, double v) => switch (m) {
   Metric.distance => '${v.toStringAsFixed(v >= 100 ? 0 : 1)} km',
   Metric.time =>
     v >= 120
-        ? '${(v / 60).toStringAsFixed(1)} ${tx('sa', 'h')}'
-        : '${v.round()} ${tx('dk', 'min')}',
+        ? '${(v / 60).toStringAsFixed(1)} ${l10n.hoursUnit}'
+        : '${v.round()} ${l10n.minutesUnit}',
   Metric.calories => '${v.round()} kcal',
-  Metric.count => tx('${v.round()} antrenman', '${v.round()} workouts'),
+  Metric.count => l10n.workoutsCount(v.round()),
 };
 
 class HistoryScreen extends StatefulWidget {
@@ -56,18 +56,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ? prev.totalWithin(metric, span)
         : prev.total(metric);
     final prevName = switch (period) {
-      Period.week =>
-        ongoing
-            ? tx('geçen haftanın bu zamanına', 'this point last week')
-            : tx('önceki haftaya', 'the previous week'),
-      Period.month =>
-        ongoing
-            ? tx('geçen ayın bu zamanına', 'this point last month')
-            : tx('önceki aya', 'the previous month'),
-      Period.year =>
-        ongoing
-            ? tx('geçen yılın bu zamanına', 'this point last year')
-            : tx('önceki yıla', 'the previous year'),
+      Period.week => ongoing ? l10n.thisPointLastWeek : l10n.previousWeek,
+      Period.month => ongoing ? l10n.thisPointLastMonth : l10n.previousMonth,
+      Period.year => ongoing ? l10n.thisPointLastYear : l10n.previousYear,
       Period.all => '',
     };
 
@@ -76,33 +67,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
       final pct = ((now - before) / before * 100).round();
       final up = pct >= 0;
       return Text(
-        tx(
-          '${up ? '▲' : '▼'} %${pct.abs()} · $prevName göre',
-          '${up ? '▲' : '▼'} ${pct.abs()}% vs $prevName',
-        ),
+        l10n.periodDelta(up ? '▲' : '▼', pct.abs(), prevName),
         style: TextStyle(fontSize: 12, color: up ? cs.primary : cs.error),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(tx('Geçmiş & İstatistik', 'History & Statistics')),
-      ),
+      appBar: AppBar(title: Text(l10n.historyStatistics)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
           SegmentedButton<Period>(
             segments: [
-              ButtonSegment(
-                value: Period.week,
-                label: Text(tx('Hafta', 'Week')),
-              ),
-              ButtonSegment(
-                value: Period.month,
-                label: Text(tx('Ay', 'Month')),
-              ),
-              ButtonSegment(value: Period.year, label: Text(tx('Yıl', 'Year'))),
-              ButtonSegment(value: Period.all, label: Text(tx('Tümü', 'All'))),
+              ButtonSegment(value: Period.week, label: Text(l10n.week)),
+              ButtonSegment(value: Period.month, label: Text(l10n.month)),
+              ButtonSegment(value: Period.year, label: Text(l10n.year)),
+              ButtonSegment(value: Period.all, label: Text(l10n.all)),
             ],
             showSelectedIcon: false,
             selected: {period},
@@ -168,10 +148,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         for (final m in Metric.values)
                           ChoiceChip(
                             label: Text(switch (m) {
-                              Metric.distance => tx('Mesafe', 'Distance'),
-                              Metric.time => tx('Süre', 'Time'),
-                              Metric.calories => tx('Kalori', 'Calories'),
-                              Metric.count => tx('Adet', 'Count'),
+                              Metric.distance => l10n.distance,
+                              Metric.time => l10n.timeMetric,
+                              Metric.calories => l10n.calories,
+                              Metric.count => l10n.count,
                             }),
                             selected: metric == m,
                             onSelected: (_) => setState(() => metric = m),
@@ -195,36 +175,36 @@ class _HistoryScreenState extends State<HistoryScreen> {
             physics: const NeverScrollableScrollPhysics(),
             children: [
               MetricTile(
-                label: tx('Mesafe', 'Distance'),
+                label: l10n.distance,
                 value: st.km().toStringAsFixed(1),
                 unit: 'km',
                 icon: Icons.straighten,
               ),
               MetricTile(
-                label: tx('Süre', 'Time'),
+                label: l10n.timeMetric,
                 value: (st.sec() / 3600).toStringAsFixed(1),
-                unit: tx('sa', 'h'),
+                unit: l10n.hoursUnit,
                 icon: Icons.timer,
               ),
               MetricTile(
-                label: tx('Kalori', 'Calories'),
+                label: l10n.calories,
                 value: st.kcal().toStringAsFixed(0),
                 unit: 'kcal',
                 icon: Icons.local_fire_department,
               ),
               MetricTile(
-                label: tx('Antrenman', 'Workouts'),
+                label: l10n.workouts,
                 value: '${st.count}',
                 icon: Icons.fitness_center,
               ),
               MetricTile(
-                label: tx('Aktif gün', 'Active days'),
+                label: l10n.activeDays,
                 value: '${st.activeDays}',
-                unit: tx('gün', 'days'),
+                unit: l10n.daysUnit,
                 icon: Icons.event_available,
               ),
               MetricTile(
-                label: tx('Ort. tempo', 'Avg pace'),
+                label: l10n.avgPace,
                 value: fmtPace(st.avgPace),
                 unit: '/km',
                 icon: Icons.speed,
@@ -240,17 +220,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   Expanded(
                     child: _Record(
                       icon: Icons.whatshot,
-                      label: tx('Seri', 'Streak'),
-                      value: tx(
-                        '${h.streakDays} gün',
-                        '${h.streakDays} ${h.streakDays == 1 ? 'day' : 'days'}',
-                      ),
+                      label: l10n.streak,
+                      value: l10n.streakCount(h.streakDays),
                     ),
                   ),
                   Expanded(
                     child: _Record(
                       icon: Icons.emoji_events,
-                      label: tx('En uzun koşu', 'Longest run'),
+                      label: l10n.longestRun,
                       value: best == null
                           ? '--'
                           : '${best.distanceKm.toStringAsFixed(2)} km',
@@ -259,7 +236,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   Expanded(
                     child: _Record(
                       icon: Icons.all_inclusive,
-                      label: tx('Toplam', 'Total'),
+                      label: l10n.total,
                       value: '${h.totalKm.toStringAsFixed(0)} km',
                     ),
                   ),
@@ -269,10 +246,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            tx(
-              '${st.title} · ${st.count} antrenman',
-              '${st.title} · ${st.count} ${st.count == 1 ? 'workout' : 'workouts'}',
-            ),
+            l10n.periodSummary(st.title, st.count),
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 4),
@@ -282,14 +256,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
               child: Center(
                 child: Text(
                   h.sessions.isEmpty
-                      ? tx(
-                          'Henüz antrenman yok. İlk koşunu yap!',
-                          'No workouts yet. Go for your first run!',
-                        )
-                      : tx(
-                          'Bu dönemde antrenman yok.',
-                          'No workouts in this period.',
-                        ),
+                      ? l10n.noWorkoutsTitle
+                      : l10n.noWorkoutsPeriod,
                   style: TextStyle(color: cs.onSurfaceVariant),
                 ),
               ),
@@ -341,15 +309,15 @@ class _SessionTile extends StatelessWidget {
           await showDialog<bool>(
             context: context,
             builder: (c) => AlertDialog(
-              title: Text(tx('Antrenman silinsin mi?', 'Delete workout?')),
+              title: Text(l10n.deleteWorkout),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(c, false),
-                  child: Text(tx('Vazgeç', 'Cancel')),
+                  child: Text(l10n.cancel),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(c, true),
-                  child: Text(tx('Sil', 'Delete')),
+                  child: Text(l10n.delete),
                 ),
               ],
             ),
@@ -393,13 +361,10 @@ class SessionDetailScreen extends StatelessWidget {
     final hasHr = hrVals.any((v) => v > 0);
     return Scaffold(
       appBar: AppBar(
-        title: Text(isSummary ? tx('Tebrikler!', 'Nice work!') : s.title),
+        title: Text(isSummary ? l10n.niceWork : s.title),
         actions: [
           IconButton(
-            tooltip: tx(
-              'TCX olarak kaydet (Strava / Garmin)',
-              'Save as TCX (Strava / Garmin)',
-            ),
+            tooltip: l10n.saveTCXStravaGarmin,
             icon: const Icon(Icons.ios_share),
             onPressed: () => exportSessionTcx(context, s),
           ),
@@ -429,61 +394,61 @@ class SessionDetailScreen extends StatelessWidget {
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
                   MetricTile(
-                    label: tx('Mesafe', 'Distance'),
+                    label: l10n.distance,
                     value: s.distanceKm.toStringAsFixed(2),
                     unit: 'km',
                     icon: Icons.straighten,
                   ),
                   MetricTile(
-                    label: tx('Süre', 'Time'),
+                    label: l10n.timeMetric,
                     value: fmtDuration(s.durationSec),
                     icon: Icons.timer,
                   ),
                   MetricTile(
-                    label: tx('Kalori', 'Calories'),
+                    label: l10n.calories,
                     value: s.kcal.toStringAsFixed(0),
                     unit: 'kcal',
                     icon: Icons.local_fire_department,
                   ),
                   MetricTile(
-                    label: tx('Adım', 'Steps'),
+                    label: l10n.steps,
                     value: s.steps == null
                         ? '--'
                         : fmtSteps(s.steps!, estimated: s.stepsEstimated),
                     icon: Icons.directions_walk,
                   ),
                   MetricTile(
-                    label: tx('Ort. hız', 'Avg speed'),
+                    label: l10n.avgSpeed,
                     value: s.avgSpeed.toStringAsFixed(1),
-                    unit: tx('km/s', 'km/h'),
+                    unit: l10n.kmhUnit,
                     icon: Icons.speed,
                   ),
                   MetricTile(
-                    label: tx('Ort. tempo', 'Avg pace'),
+                    label: l10n.avgPace,
                     value: fmtPace(s.paceMinPerKm),
                     unit: '/km',
                     icon: Icons.av_timer,
                   ),
                   MetricTile(
-                    label: tx('Maks hız', 'Max speed'),
+                    label: l10n.maxSpeed,
                     value: s.maxSpeed.toStringAsFixed(1),
-                    unit: tx('km/s', 'km/h'),
+                    unit: l10n.kmhUnit,
                     icon: Icons.bolt,
                   ),
                   MetricTile(
-                    label: tx('Ort. nabız', 'Avg HR'),
+                    label: l10n.avgHR,
                     value: s.avgHr?.toString() ?? '--',
                     unit: 'bpm',
                     icon: Icons.favorite,
                   ),
                   MetricTile(
-                    label: tx('Maks nabız', 'Max HR'),
+                    label: l10n.maxHR,
                     value: s.maxHr?.toString() ?? '--',
                     unit: 'bpm',
                     icon: Icons.monitor_heart,
                   ),
                   MetricTile(
-                    label: tx('Tırmanış', 'Elevation'),
+                    label: l10n.elevation,
                     value: s.elevationM.toStringAsFixed(0),
                     unit: 'm',
                     icon: Icons.landscape,
@@ -492,19 +457,19 @@ class SessionDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               Text(
-                tx('Hız (km/s)', 'Speed (km/h)'),
+                l10n.speedMetric,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
               SampleLineChart(
                 values: s.speedSamples,
                 color: cs.primary,
-                unit: tx('km/s', 'km/h'),
+                unit: l10n.kmhUnit,
               ),
               if (hasHr) ...[
                 const SizedBox(height: 20),
                 Text(
-                  tx('Nabız (bpm)', 'Heart rate (bpm)'),
+                  l10n.heartRateBpm,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
@@ -520,7 +485,7 @@ class SessionDetailScreen extends StatelessWidget {
                   onPressed: () => Navigator.of(context).pop(),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
-                    child: Text(tx('Tamam', 'Done')),
+                    child: Text(l10n.done),
                   ),
                 ),
               ],

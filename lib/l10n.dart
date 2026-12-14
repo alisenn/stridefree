@@ -1,24 +1,34 @@
-// Simple bilingual (Turkish / English) text infrastructure.
+// Localization layer.
 //
-// Each text is written in both languages side by side where it is used:
-//   Text(tx('Başla', 'Start'))
-// Needs no BuildContext; also works in model, stats and notification code.
-// The app tree is rebuilt when the language changes (see main.dart).
-import 'dart:ui' show PlatformDispatcher;
+// Strings live in lib/l10n/app_<language>.arb; `flutter gen-l10n` generates
+// AppLocalizations from them (see l10n.yaml).
+//
+// Widgets and non-widget code (models, stats, notifications) use the same
+// `l10n` accessor; when the language changes, main.dart and SettingsStore
+// update it with `applyLocale`.
+import 'dart:ui' show Locale, PlatformDispatcher;
 
-enum AppLang { tr, en }
+import 'l10n/app_localizations.dart';
 
-/// User's choice: null = follow the phone's language.
-AppLang? langOverride;
+export 'l10n/app_localizations.dart';
 
-/// Currently active language.
-AppLang get appLang {
-  if (langOverride != null) return langOverride!;
-  final code = PlatformDispatcher.instance.locale.languageCode;
-  return code == 'tr' ? AppLang.tr : AppLang.en;
+AppLocalizations _current = lookupAppLocalizations(const Locale('en'));
+
+/// Localized strings for the current language.
+AppLocalizations get l10n => _current;
+
+/// Applies the app language; falls back to English for unsupported locales.
+void applyLocale(Locale locale) {
+  _current = lookupAppLocalizations(_supportedLocale(locale));
 }
 
-bool get isEn => appLang == AppLang.en;
+/// The supported locale matching the phone's language.
+Locale resolvedSystemLocale() =>
+    _supportedLocale(PlatformDispatcher.instance.locale);
 
-/// Returns the Turkish or English text, whichever matches the current language.
-String tx(String tr, String en) => isEn ? en : tr;
+Locale _supportedLocale(Locale locale) {
+  for (final supported in AppLocalizations.supportedLocales) {
+    if (supported.languageCode == locale.languageCode) return supported;
+  }
+  return const Locale('en');
+}

@@ -1,5 +1,7 @@
 // Data models: device data, program segments, workout records.
 
+import 'package:intl/intl.dart';
+
 import 'l10n.dart';
 
 class TreadmillData {
@@ -104,8 +106,8 @@ class Goal {
   static const none = Goal(GoalType.none, 0);
 
   String get label => switch (type) {
-    GoalType.none => tx('Serbest', 'Free'),
-    GoalType.time => '${value.toStringAsFixed(0)} ${tx('dk', 'min')}',
+    GoalType.none => l10n.free,
+    GoalType.time => '${value.toStringAsFixed(0)} ${l10n.minutesUnit}',
     GoalType.distance => '${value.toStringAsFixed(1)} km',
     GoalType.calories => '${value.toStringAsFixed(0)} kcal',
   };
@@ -211,10 +213,7 @@ double strideLengthM(double heightCm, double kmh) {
 
 /// Formats the step count compactly (e.g. 4.512 / 4,512). Prefixed with ≈ if estimated.
 String fmtSteps(int steps, {bool estimated = false}) {
-  final s = steps.toString().replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (_) => isEn ? ',' : '.',
-  );
+  final s = NumberFormat.decimalPattern(l10n.localeName).format(steps);
   return estimated ? '≈$s' : s;
 }
 
@@ -259,11 +258,8 @@ List<Segment> _intervals(
 List<WorkoutProgram> get builtInPrograms => [
   WorkoutProgram(
     id: 'b_walk',
-    name: tx('Tempolu Yürüyüş', 'Brisk Walk'),
-    description: tx(
-      'Başlangıç için 30 dk düşük tempolu yürüyüş, hafif eğim.',
-      '30 min easy-paced walk with a slight incline. Great for beginners.',
-    ),
+    name: l10n.briskWalk,
+    description: l10n.briskWalkDescription,
     builtIn: true,
     segments: [
       Segment(durationSec: 300, speed: 4.0),
@@ -276,10 +272,7 @@ List<WorkoutProgram> get builtInPrograms => [
   WorkoutProgram(
     id: 'b_hiit',
     name: 'HIIT 20',
-    description: tx(
-      '8 tur 30 sn sprint / 90 sn toparlanma. Yağ yakımı için ideal.',
-      '8 rounds of 30 s sprint / 90 s recovery. Ideal for burning fat.',
-    ),
+    description: l10n.hiitDescription,
     builtIn: true,
     segments: [
       Segment(durationSec: 180, speed: 5.0),
@@ -289,11 +282,8 @@ List<WorkoutProgram> get builtInPrograms => [
   ),
   WorkoutProgram(
     id: 'b_hill',
-    name: tx('Tepe Tırmanışı', 'Hill Climb'),
-    description: tx(
-      'Eğimi kademeli artıran, bacak kuvveti odaklı 25 dk.',
-      '25 min of gradually rising incline, focused on leg strength.',
-    ),
+    name: l10n.hillClimb,
+    description: l10n.hillClimbDescription,
     builtIn: true,
     segments: [
       Segment(durationSec: 180, speed: 5.0),
@@ -308,11 +298,8 @@ List<WorkoutProgram> get builtInPrograms => [
   ),
   WorkoutProgram(
     id: 'b_12330',
-    name: tx('Eğimli 30', 'Incline 30'),
-    description: tx(
-      '%12 eğim, 4.8 km/s, 30 dakika. Klasik eğimli yürüyüş.',
-      '12% incline, 4.8 km/h, 30 minutes. The classic incline walk.',
-    ),
+    name: l10n.incline30,
+    description: l10n.incline30Description,
     builtIn: true,
     segments: [
       Segment(durationSec: 120, speed: 4.0, incline: 4),
@@ -322,11 +309,8 @@ List<WorkoutProgram> get builtInPrograms => [
   ),
   WorkoutProgram(
     id: 'b_c25k',
-    name: tx('5K Hazırlık – 1. Hafta', '5K Prep – Week 1'),
-    description: tx(
-      '60 sn koşu / 90 sn yürüyüş × 8. Sıfırdan 5K koşusuna giden plan.',
-      '60 s run / 90 s walk × 8. The plan that takes you from zero to 5K.',
-    ),
+    name: l10n.program5kPrepWeek1,
+    description: l10n.program5kDescription,
     builtIn: true,
     segments: [
       Segment(durationSec: 300, speed: 5.0),
@@ -336,11 +320,8 @@ List<WorkoutProgram> get builtInPrograms => [
   ),
   WorkoutProgram(
     id: 'b_pyramid',
-    name: tx('Piramit Koşu', 'Pyramid Run'),
-    description: tx(
-      'Hız 7→11→7 km/s, her basamak 2 dk.',
-      'Speed 7→11→7 km/h, 2 min per step.',
-    ),
+    name: l10n.pyramidRun,
+    description: l10n.pyramidDescription,
     builtIn: true,
     segments: [
       Segment(durationSec: 180, speed: 5.0),
@@ -351,11 +332,8 @@ List<WorkoutProgram> get builtInPrograms => [
   ),
   WorkoutProgram(
     id: 'b_fatburn',
-    name: tx('Yağ Yakım Bölgesi', 'Fat Burn Zone'),
-    description: tx(
-      '40 dk orta tempo, nabzı %60-70 bölgesinde tutar.',
-      '40 min at a moderate pace, keeps heart rate in the 60–70% zone.',
-    ),
+    name: l10n.fatBurnZone,
+    description: l10n.fatBurnZoneDescription,
     builtIn: true,
     segments: [
       Segment(durationSec: 300, speed: 5.0),

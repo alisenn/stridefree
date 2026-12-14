@@ -15,17 +15,14 @@ class SettingsScreen extends StatelessWidget {
     final s = context.watch<SettingsStore>();
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tx('Profil & Ayarlar', 'Profile & Settings'))),
+      appBar: AppBar(title: Text(l10n.profileAndSettings)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
-          _Section(tx('Dil', 'Language'), [
+          _Section(l10n.language, [
             SegmentedButton<String>(
               segments: [
-                ButtonSegment(
-                  value: 'system',
-                  label: Text(tx('Sistem', 'System')),
-                ),
+                ButtonSegment(value: 'system', label: Text(l10n.system)),
                 const ButtonSegment(value: 'tr', label: Text('Türkçe')),
                 const ButtonSegment(value: 'en', label: Text('English')),
               ],
@@ -33,9 +30,9 @@ class SettingsScreen extends StatelessWidget {
               onSelectionChanged: (v) => s.setLanguage(v.first),
             ),
           ]),
-          _Section(tx('Profil', 'Profile'), [
+          _Section(l10n.profile, [
             _Row(
-              tx('Kilo', 'Weight'),
+              l10n.weight,
               AdjustControl(
                 compact: true,
                 label: 'kg',
@@ -46,7 +43,7 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
             _Row(
-              tx('Boy', 'Height'),
+              l10n.height,
               AdjustControl(
                 compact: true,
                 label: 'cm',
@@ -58,28 +55,23 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
             _Row(
-              tx('Yaş', 'Age'),
+              l10n.age,
               AdjustControl(
                 compact: true,
-                label: tx('yıl', 'yrs'),
+                label: l10n.yearsUnit,
                 value: '${s.age}',
                 onMinus: () => s.update(age: (s.age - 1).clamp(10, 100)),
                 onPlus: () => s.update(age: (s.age + 1).clamp(10, 100)),
               ),
             ),
             Text(
-              tx(
-                'Kalori kilonuza göre (ACSM formülü), nabız bölgeleri yaşınıza göre (maks ${s.maxHr} bpm) hesaplanır. '
-                    'Bant adım saymıyorsa adım sayısı boyunuz ve hızınızdan tahmin edilir (≈).',
-                'Calories are based on your weight (ACSM formula), heart-rate zones on your age (max ${s.maxHr} bpm). '
-                    "If the treadmill doesn't count steps, they're estimated from your height and speed (≈).",
-              ),
+              l10n.profileFormulaHelp(s.maxHr),
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
             ),
           ]),
-          _Section(tx('Hedefler', 'Goals'), [
+          _Section(l10n.goals, [
             _Row(
-              tx('Haftalık hedef', 'Weekly goal'),
+              l10n.weeklyGoal,
               AdjustControl(
                 compact: true,
                 label: 'km',
@@ -91,19 +83,19 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ]),
-          _Section(tx('Güvenlik & kontrol', 'Safety & control'), [
+          _Section(l10n.safetyControl, [
             _Row(
-              tx('Hız sınırı', 'Speed limit'),
+              l10n.speedLimit,
               AdjustControl(
                 compact: true,
-                label: tx('km/s', 'km/h'),
+                label: l10n.kmhUnit,
                 value: s.speedLimit.toStringAsFixed(0),
                 onMinus: () => s.update(limit: (s.speedLimit - 1).clamp(3, 25)),
                 onPlus: () => s.update(limit: (s.speedLimit + 1).clamp(3, 25)),
               ),
             ),
             _Row(
-              tx('Hız adımı (+/-)', 'Speed step (+/-)'),
+              l10n.speedStep,
               SegmentedButton<double>(
                 segments: const [
                   ButtonSegment(value: 0.1, label: Text('0.1')),
@@ -116,18 +108,13 @@ class SettingsScreen extends StatelessWidget {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(tx('Başlarken 3 sn geri say', '3-second countdown')),
-              subtitle: Text(
-                tx(
-                  'Bandınız kendi geri sayımını yapıyorsa kapatın',
-                  'Turn off if your treadmill counts down by itself',
-                ),
-              ),
+              title: Text(l10n.countdown3Seconds),
+              subtitle: Text(l10n.countdownSwitchHelp),
               value: s.appCountdown ?? true,
               onChanged: s.setAppCountdown,
             ),
           ]),
-          _Section(tx('Nabız bölgeleri', 'Heart-rate zones'), [
+          _Section(l10n.heartRateZones, [
             for (var z = 1; z <= 5; z++)
               ListTile(
                 dense: true,
@@ -136,35 +123,23 @@ class SettingsScreen extends StatelessWidget {
                   radius: 8,
                   backgroundColor: zoneColors[z],
                 ),
-                title: Text(
-                  tx('Bölge $z · ${zoneNames[z]}', 'Zone $z · ${zoneNames[z]}'),
-                ),
+                title: Text(l10n.zoneRow(z, zoneNames[z])),
                 trailing: Text(
                   '${(s.maxHr * (0.4 + z * 0.1)).round()}–${(s.maxHr * (0.5 + z * 0.1)).round()} bpm',
                 ),
               ),
           ]),
-          _Section(tx('Manuel eğim', 'Manual incline'), [
+          _Section(l10n.manualIncline, [
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(
-                tx(
-                  'Bandımda manuel eğim var',
-                  'My treadmill has manual incline',
-                ),
-              ),
-              subtitle: Text(
-                tx(
-                  'Eğim, öndeki ayaklar kaldırılarak veriliyorsa açın (motorlu eğimi olmayan bantlar)',
-                  'Turn on if incline is set by raising the front feet (treadmills without motorized incline)',
-                ),
-              ),
+              title: Text(l10n.myTreadmillHasManualIncline),
+              subtitle: Text(l10n.manualInclineSwitchHelp),
               value: s.manualInclineEnabled,
               onChanged: (v) => s.setManualIncline(enabled: v),
             ),
             if (s.manualInclineEnabled) ...[
               _Row(
-                tx('Eğim', 'Incline'),
+                l10n.inclineLabel,
                 AdjustControl(
                   compact: true,
                   label: '%',
@@ -178,33 +153,17 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
               Text(
-                tx(
-                  'Ölçmek için: ayaklar takılıyken bandın ön ucunun yerden yüksekliğinden '
-                      'arka ucunun yüksekliğini çıkarın, bandın boyuna bölüp 100 ile çarpın. '
-                      'Örnek: 5 cm fark, 100 cm boy → 5 / 100 × 100 = %5 '
-                      '(ör. Relax RL-890: üretici 5 cm manuel eğim belirtiyor).',
-                  'To measure: with the feet attached, subtract the rear end height from the '
-                      'front end height, divide by the treadmill length and multiply by 100. '
-                      'Example: 5 cm difference, 100 cm length → 5 / 100 × 100 = 5% '
-                      '(e.g. Relax RL-890: the maker specifies 5 cm manual incline).',
-                ),
+                l10n.manualInclineHelp,
                 style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
               ),
             ],
           ]),
-          _Section(tx('Verilerim', 'My data'), [
+          _Section(l10n.myData, [
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.swap_horiz),
-              title: Text(
-                tx('Verileri içe aktar / yedekle', 'Import / back up data'),
-              ),
-              subtitle: Text(
-                tx(
-                  'Strava, Apple Sağlık, TCX, GPX, CSV · yedek al / geri yükle',
-                  'Strava, Apple Health, TCX, GPX, CSV · back up / restore',
-                ),
-              ),
+              title: Text(l10n.importBackUpData),
+              subtitle: Text(l10n.stravaAppleHealthTCXGPX),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
                 context,
@@ -212,44 +171,25 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ]),
-          _Section(tx('FitShow modüllü bantlar', 'FitShow treadmills'), [
+          _Section(l10n.fitshowTreadmills, [
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(
-                tx('Bant hızı mil cinsinden', 'Treadmill speed in miles'),
-              ),
-              subtitle: Text(
-                tx(
-                  'Ekrandaki hız bandın göstergesinden 1.6 kat farklıysa açın',
-                  'Turn on if the app speed differs from the treadmill display by 1.6x',
-                ),
-              ),
+              title: Text(l10n.treadmillSpeedMiles),
+              subtitle: Text(l10n.fitshowMilesHelp),
               value: s.fitshowMiles,
               onChanged: (v) => s.setFitShow(miles: v),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(
-                tx('FitShow protokolünü tercih et', 'Prefer FitShow protocol'),
-              ),
-              subtitle: Text(
-                tx(
-                  'Bant hem FTMS hem FitShow destekliyorsa FitShow kullan',
-                  'Use FitShow if the treadmill supports both FTMS and FitShow',
-                ),
-              ),
+              title: Text(l10n.preferFitShowProtocol),
+              subtitle: Text(l10n.useFitShowIfTreadmillSupports),
               value: s.preferFitShow,
               onChanged: (v) => s.setFitShow(prefer: v),
             ),
           ]),
-          _Section(tx('Hakkında', 'About'), [
+          _Section(l10n.about, [
             Text(
-              tx(
-                'StrideFree – Bluetooth FTMS ve FitShow modüllü koşu bantları için açık ve ücretsiz kontrol uygulaması. '
-                    'Abonelik yok, reklam yok, kilitli özellik yok. Verileriniz yalnızca bu cihazda saklanır.',
-                'StrideFree – an open, free controller app for Bluetooth FTMS and FitShow treadmills. '
-                    'No subscription, no ads, no locked features. Your data is stored only on this device.',
-              ),
+              l10n.aboutDescription,
               style: TextStyle(color: cs.onSurfaceVariant),
             ),
           ]),

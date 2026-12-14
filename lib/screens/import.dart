@@ -24,15 +24,13 @@ Future<void> saveTextFile(
       mimeType: mime,
     );
     if (uri != null && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tx('$fileName kaydedildi', '$fileName saved'))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.fileSaved(fileName))));
     }
   } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tx('Kaydedilemedi: $e', 'Could not save: $e'))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.couldNotSave(e))));
     }
   }
 }
@@ -67,11 +65,7 @@ class _ImportScreenState extends State<ImportScreen> {
     setState(() => busy = false);
     if (!mounted) return;
     if (results.isEmpty) {
-      _snack(
-        errors.isEmpty
-            ? tx('Dosya okunamadı.', 'Could not read the file.')
-            : errors.join('\n'),
-      );
+      _snack(errors.isEmpty ? l10n.couldNotReadFile : errors.join('\n'));
       return;
     }
     await _confirm(results, errors);
@@ -107,9 +101,8 @@ class _ImportScreenState extends State<ImportScreen> {
           String d(DateTime t) => '${t.day}.${t.month}.${t.year}';
           return AlertDialog(
             title: Text(
-              tx(
-                '${results.map((r) => r.format).toSet().join(', ')} içe aktar',
-                'Import ${results.map((r) => r.format).toSet().join(', ')}',
+              l10n.importFormats(
+                results.map((r) => r.format).toSet().join(', '),
               ),
             ),
             content: SingleChildScrollView(
@@ -118,26 +111,21 @@ class _ImportScreenState extends State<ImportScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    tx(
-                      '${chosen.length} koşu/yürüyüş · ${km.toStringAsFixed(1)} km'
-                          '${dates.isEmpty ? '' : '\n${d(dates.first)} – ${d(dates.last)}'}',
-                      '${chosen.length} runs/walks · ${km.toStringAsFixed(1)} km'
-                          '${dates.isEmpty ? '' : '\n${d(dates.first)} – ${d(dates.last)}'}',
+                    l10n.importSelectionSummary(
+                      chosen.length,
+                      km.toStringAsFixed(1),
+                      dates.isEmpty
+                          ? ''
+                          : '\n${d(dates.first)} – ${d(dates.last)}',
                     ),
                   ),
                   if (programs.isNotEmpty)
-                    Text(
-                      tx(
-                        '${programs.length} özel program',
-                        '${programs.length} custom ${programs.length == 1 ? 'program' : 'programs'}',
-                      ),
-                    ),
-                  if (settings != null)
-                    Text(tx('Profil ayarları', 'Profile settings')),
+                    Text(l10n.customProgramsCount(programs.length)),
+                  if (settings != null) Text(l10n.profileSettings),
                   if (sources.length > 1) ...[
                     const SizedBox(height: 12),
                     Text(
-                      tx('Kaynak uygulamalar:', 'Source apps:'),
+                      l10n.sourceApps,
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     for (final e in sources.entries)
@@ -156,19 +144,13 @@ class _ImportScreenState extends State<ImportScreen> {
                   if (errors.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Text(
-                      tx(
-                        'Okunamayan: ${errors.join(', ')}',
-                        'Unreadable: ${errors.join(', ')}',
-                      ),
+                      l10n.unreadableItems(errors.join(', ')),
                       style: TextStyle(color: Theme.of(c).colorScheme.error),
                     ),
                   ],
                   const SizedBox(height: 8),
                   Text(
-                    tx(
-                      'Zaten kayıtlı olan antrenmanlar atlanır.',
-                      'Workouts already saved will be skipped.',
-                    ),
+                    l10n.importSkipDuplicates,
                     style: TextStyle(
                       fontSize: 12,
                       color: Theme.of(c).colorScheme.onSurfaceVariant,
@@ -180,14 +162,14 @@ class _ImportScreenState extends State<ImportScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(c, false),
-                child: Text(tx('Vazgeç', 'Cancel')),
+                child: Text(l10n.cancel),
               ),
               FilledButton(
                 onPressed:
                     chosen.isEmpty && programs.isEmpty && settings == null
                     ? null
                     : () => Navigator.pop(c, true),
-                child: Text(tx('İçe aktar', 'Import')),
+                child: Text(l10n.importAction),
               ),
             ],
           );
@@ -202,14 +184,7 @@ class _ImportScreenState extends State<ImportScreen> {
     final added = context.read<HistoryStore>().importMany(chosen);
     final pAdded = context.read<ProgramStore>().importMany(programs);
     if (settings != null) context.read<SettingsStore>().restore(settings);
-    _snack(
-      tx(
-        '$added antrenman${pAdded > 0 ? ', $pAdded program' : ''} eklendi'
-            '${chosen.length - added > 0 ? ' (${chosen.length - added} tekrar atlandı)' : ''}.',
-        '$added ${added == 1 ? 'workout' : 'workouts'}${pAdded > 0 ? ', $pAdded ${pAdded == 1 ? 'program' : 'programs'}' : ''} added'
-            '${chosen.length - added > 0 ? ' (${chosen.length - added} duplicates skipped)' : ''}.',
-      ),
-    );
+    _snack(l10n.importResultSummary(added, pAdded, chosen.length - added));
   }
 
   void _backup() {
@@ -221,7 +196,7 @@ class _ImportScreenState extends State<ImportScreen> {
     final n = DateTime.now();
     saveTextFile(
       context,
-      'stridefree-${tx('yedek', 'backup')}-${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}.json',
+      'stridefree-${l10n.backupFileWord}-${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}.json',
       json,
       'application/json',
     );
@@ -241,7 +216,7 @@ class _ImportScreenState extends State<ImportScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: Text(tx('Verileri aktar', 'Transfer data'))),
+      appBar: AppBar(title: Text(l10n.transferData)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 700),
@@ -255,59 +230,34 @@ class _ImportScreenState extends State<ImportScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        tx(
-                          'Başka uygulamadan aktar',
-                          'Import from another app',
-                        ),
+                        l10n.importAnotherApp,
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        tx(
-                          'Strava, Apple Sağlık veya dosyalardaki eski koşularınızı tek seferde geçmişinize ekleyin:',
-                          'Add your past runs from Strava, Apple Health or files to your history in one go:',
-                        ),
+                        l10n.importIntro,
                         style: TextStyle(color: cs.onSurfaceVariant),
                       ),
                       const SizedBox(height: 8),
                       step(
                         Icons.directions_run,
-                        tx('Strava üzerinden', 'From Strava'),
-                        tx(
-                          'strava.com → Ayarlar → Hesabım → "Hesabınızı indirin". '
-                              'Gelen zip içindeki activities.csv dosyasını seçin.',
-                          'strava.com → Settings → My Account → "Download or Delete Your Account". '
-                              'Pick the activities.csv file from the zip you receive.',
-                        ),
+                        l10n.strava,
+                        l10n.stravaImportHelp,
                       ),
                       step(
                         Icons.favorite,
-                        tx(
-                          'Apple Sağlık üzerinden (iPhone)',
-                          'From Apple Health (iPhone)',
-                        ),
-                        tx(
-                          'Sağlık → profil resmi → "Tüm sağlık verilerini dışa aktar". '
-                              'export.zip içindeki export.xml dosyasını seçin; hangi uygulamanın kayıtlarının alınacağını seçebilirsiniz.',
-                          'Health → profile picture → "Export All Health Data". '
-                              'Pick export.xml from export.zip; you can choose which apps\' records to import.',
-                        ),
+                        l10n.appleHealthiPhone,
+                        l10n.appleHealthImportHelp,
                       ),
                       step(
                         Icons.description,
-                        tx('TCX / GPX dosyaları', 'TCX / GPX files'),
-                        tx(
-                          'Garmin, Zwift, Strava vb. uygulamalardan dışa aktarılan dosyalar.',
-                          'Files exported from Garmin, Zwift, Strava and similar apps.',
-                        ),
+                        l10n.tcxGPXFiles,
+                        l10n.fileImportHelp,
                       ),
                       step(
                         Icons.table_chart,
-                        tx('Elle tablo (CSV)', 'Manual spreadsheet (CSV)'),
-                        tx(
-                          'Sütunlar: tarih, süre, mesafe, kalori (ör. "05.11.2025 07:30, 32:10, 5.2, 310").',
-                          'Columns: date, duration, distance, calories (e.g. "05.11.2025 07:30, 32:10, 5.2, 310").',
-                        ),
+                        l10n.manualSpreadsheetCSV,
+                        l10n.csvColumnsHelp,
                       ),
                       const SizedBox(height: 12),
                       SizedBox(
@@ -324,12 +274,7 @@ class _ImportScreenState extends State<ImportScreen> {
                               : const Icon(Icons.file_open),
                           label: Padding(
                             padding: const EdgeInsets.all(12),
-                            child: Text(
-                              tx(
-                                'Dosya seç ve içe aktar',
-                                'Choose file and import',
-                              ),
-                            ),
+                            child: Text(l10n.chooseFileImport),
                           ),
                           onPressed: busy ? null : _pick,
                         ),
@@ -346,23 +291,18 @@ class _ImportScreenState extends State<ImportScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        tx('Yedekleme', 'Backup'),
+                        l10n.backupTitle,
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        tx(
-                          'Verileriniz yalnızca bu cihazda durur. Telefon değiştirirken yedek alın, '
-                              'yeni cihazda yukarıdaki "Dosya seç" ile geri yükleyin.',
-                          'Your data stays only on this device. Make a backup when switching phones '
-                              'and restore it on the new device with "Choose file" above.',
-                        ),
+                        l10n.backupInfo,
                         style: TextStyle(color: cs.onSurfaceVariant),
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
                         icon: const Icon(Icons.save_alt),
-                        label: Text(tx('Yedek al (.json)', 'Back up (.json)')),
+                        label: Text(l10n.backUpJson),
                         onPressed: _backup,
                       ),
                     ],

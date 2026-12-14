@@ -15,16 +15,9 @@ Future<void> startWorkout(
 }) async {
   final wc = context.read<WorkoutController>();
   if (!context.read<DeviceManager>().connected) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          tx(
-            'Önce bir koşu bandına bağlanın (veya Demo modunu açın).',
-            'Connect to a treadmill first (or turn on Demo mode).',
-          ),
-        ),
-      ),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l10n.connectTreadmillFirstTurnDemo)));
     return;
   }
   await wc.begin(program: program, goal: goal);
@@ -52,21 +45,16 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text(tx('Antrenmanı bitir?', 'Finish workout?')),
-        content: Text(
-          tx(
-            'Bant durdurulacak ve antrenman kaydedilecek.',
-            'The treadmill will stop and the workout will be saved.',
-          ),
-        ),
+        title: Text(l10n.finishWorkout),
+        content: Text(l10n.finishWorkoutBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: Text(tx('Devam et', 'Keep going')),
+            child: Text(l10n.keepGoing),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: Text(tx('Bitir', 'Finish')),
+            child: Text(l10n.finish),
           ),
         ],
       ),
@@ -117,10 +105,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                   color: cs.primary,
                 ),
               ),
-              TextButton(
-                onPressed: wc.finish,
-                child: Text(tx('İptal', 'Cancel')),
-              ),
+              TextButton(onPressed: wc.finish, child: Text(l10n.cancel)),
             ],
           ),
         ),
@@ -172,26 +157,22 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                       Row(
                         children: [
                           Text(
-                            tx(
-                              'Bölüm ${wc.segmentIndex + 1}/${wc.program!.segments.length}',
-                              'Segment ${wc.segmentIndex + 1}/${wc.program!.segments.length}',
+                            l10n.segmentProgress(
+                              wc.segmentIndex + 1,
+                              wc.program!.segments.length,
                             ),
                             style: TextStyle(color: cs.onSurfaceVariant),
                           ),
                           const Spacer(),
                           Text(
                             next != null
-                                ? tx(
-                                    'Sonraki: ${next.speed.toStringAsFixed(1)} km/s'
-                                        '${next.incline > 0 ? ' · %${next.incline.toStringAsFixed(0)}' : ''}'
-                                        ' — ${fmtDuration(wc.segmentRemaining)}',
-                                    'Next: ${next.speed.toStringAsFixed(1)} km/h'
-                                        '${next.incline > 0 ? ' · ${next.incline.toStringAsFixed(0)}%' : ''}'
-                                        ' — ${fmtDuration(wc.segmentRemaining)}',
+                                ? l10n.nextSegment(
+                                    next.speed.toStringAsFixed(1),
+                                    next.incline.round(),
+                                    fmtDuration(wc.segmentRemaining),
                                   )
-                                : tx(
-                                    'Son bölüm — ${fmtDuration(wc.segmentRemaining)}',
-                                    'Last segment — ${fmtDuration(wc.segmentRemaining)}',
+                                : l10n.lastSegment(
+                                    fmtDuration(wc.segmentRemaining),
                                   ),
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
@@ -210,9 +191,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      tx(
-                        'Hedef: ${wc.goal.label} — %${(wc.progress! * 100).round()}',
-                        'Goal: ${wc.goal.label} — ${(wc.progress! * 100).round()}%',
+                      l10n.goalProgress(
+                        wc.goal.label,
+                        (wc.progress! * 100).round(),
                       ),
                       style: TextStyle(color: cs.onSurfaceVariant),
                     ),
@@ -239,19 +220,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                           Expanded(
                             child: Text(
                               dev.reconnecting
-                                  ? tx(
-                                      'Bant bağlantısı koptu. Antrenman duraklatıldı ve kaydedildi; yeniden bağlanılıyor…',
-                                      'Treadmill connection lost. Workout paused and saved; reconnecting…',
-                                    )
+                                  ? l10n.treadmillConnectionLostWorkoutPaused
                                   : dev.connected
-                                  ? tx(
-                                      'Bağlantı geri geldi. Devam etmek için "Devam"a basın.',
-                                      'Connection restored. Tap "Resume" to continue.',
-                                    )
-                                  : tx(
-                                      'Banda bağlanılamadı. Antrenmanınız kayıtlı; "Bitir" ile kaydedebilirsiniz.',
-                                      'Could not reconnect to the treadmill. Your workout is kept; tap "Finish" to save it.',
-                                    ),
+                                  ? l10n.connectionRestoredHelp
+                                  : l10n.reconnectFailedHelp,
                               style: TextStyle(color: cs.onErrorContainer),
                             ),
                           ),
@@ -278,14 +250,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                           Expanded(
                             child: Text(
                               !dev.treadmill!.controllable
-                                  ? tx(
-                                      'Bu bant uygulamadan gelen komutları kabul etmiyor. Bandı kendi düğmeleri ya da kumandasıyla çalıştırın; StrideFree süre, hız ve mesafeyi kaydetmeye devam eder.',
-                                      "This treadmill doesn't accept commands from apps. Use its own buttons or remote; StrideFree keeps recording time, speed and distance.",
-                                    )
-                                  : tx(
-                                      'Bant hareket etmiyor. Güvenlik anahtarının takılı olduğundan emin olun ve gerekirse bandın kendi Start tuşuna basın; ardından hızı buradan ayarlayabilirsiniz. Başka bir uygulama banda bağlıysa kapatın.',
-                                      "The belt isn't moving. Make sure the safety key is in place and, if needed, press Start on the treadmill itself; then you can set the speed here. Close any other app connected to the treadmill.",
-                                    ),
+                                  ? l10n.treadmillNoCommandsHelp
+                                  : l10n.beltNotMovingHelp,
                               style: TextStyle(color: cs.onTertiaryContainer),
                             ),
                           ),
@@ -306,10 +272,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            tx(
-                              'Bandınız da başlarken kendi geri sayımını yapıyor mu? Öyleyse uygulamadaki 3 saniyelik geri sayımı kapatabiliriz.',
-                              'Does your treadmill also count down before starting? If so, we can turn off the app\'s 3-second countdown.',
-                            ),
+                            l10n.countdownPrompt,
                             style: TextStyle(color: cs.onSecondaryContainer),
                           ),
                           Row(
@@ -317,14 +280,12 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                             children: [
                               TextButton(
                                 onPressed: () => settings.setAppCountdown(true),
-                                child: Text(tx('Kalsın', 'Keep it')),
+                                child: Text(l10n.keep),
                               ),
                               TextButton(
                                 onPressed: () =>
                                     settings.setAppCountdown(false),
-                                child: Text(
-                                  tx('Geri sayımı kapat', 'Turn off countdown'),
-                                ),
+                                child: Text(l10n.turnOffCountdown),
                               ),
                             ],
                           ),
@@ -336,14 +297,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                     children: [
                       Expanded(
                         child: _Hero(
-                          label: paused
-                              ? tx('DURAKLATILDI', 'PAUSED')
-                              : tx('SÜRE', 'TIME'),
+                          label: paused ? l10n.paused : l10n.timeHero,
                           value: fmtDuration(wc.elapsed),
                           sub: remainingTotal != null
-                              ? tx(
-                                  'kalan ${fmtDuration(remainingTotal.clamp(0, 99999))}',
-                                  '${fmtDuration(remainingTotal.clamp(0, 99999))} left',
+                              ? l10n.timeLeft(
+                                  fmtDuration(remainingTotal.clamp(0, 99999)),
                                 )
                               : null,
                           color: paused ? cs.tertiary : null,
@@ -351,11 +309,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                       ),
                       Expanded(
                         child: _Hero(
-                          label: tx('HIZ km/s', 'SPEED km/h'),
+                          label: l10n.speedHero,
                           value: wc.speed.toStringAsFixed(1),
-                          sub: tx(
-                            'hedef ${wc.targetSpeed.toStringAsFixed(1)}',
-                            'target ${wc.targetSpeed.toStringAsFixed(1)}',
+                          sub: l10n.speedTarget(
+                            wc.targetSpeed.toStringAsFixed(1),
                           ),
                           color: cs.primary,
                         ),
@@ -404,9 +361,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                         size: 30,
                       ),
                       label: Text(
-                        paused
-                            ? tx('Devam', 'Resume')
-                            : tx('Duraklat', 'Pause'),
+                        paused ? l10n.resume : l10n.pause,
                         style: const TextStyle(fontSize: 18),
                       ),
                       onPressed: () async {
@@ -414,12 +369,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                         if (!ok && context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text(
-                                tx(
-                                  'Koşu bandı bağlı değil. Bağlantı gelince devam edebilirsiniz.',
-                                  'Treadmill not connected. You can resume once it reconnects.',
-                                ),
-                              ),
+                              content: Text(l10n.treadmillNotConnectedHelp),
                             ),
                           );
                         }
@@ -437,7 +387,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                     ),
                     icon: const Icon(Icons.stop_rounded, size: 30),
                     label: Text(
-                      tx('Bitir', 'Finish'),
+                      l10n.finish,
                       style: const TextStyle(fontSize: 18),
                     ),
                     onPressed: () => _confirmStop(context),
@@ -501,45 +451,43 @@ class _Metrics extends StatelessWidget {
   Widget build(BuildContext context) {
     final tiles = [
       MetricTile(
-        label: tx('Mesafe', 'Distance'),
+        label: l10n.distance,
         value: (wc.distanceM / 1000).toStringAsFixed(2),
         unit: 'km',
         icon: Icons.straighten,
       ),
       MetricTile(
-        label: tx('Kalori', 'Calories'),
+        label: l10n.calories,
         value: wc.kcal.toStringAsFixed(0),
         unit: 'kcal',
         icon: Icons.local_fire_department,
       ),
       MetricTile(
-        label: tx('Adım', 'Steps'),
+        label: l10n.steps,
         value: fmtSteps(wc.steps.round(), estimated: wc.stepsEstimated),
         icon: Icons.directions_walk,
       ),
       MetricTile(
-        label: tx('Tempo', 'Pace'),
+        label: l10n.pace,
         value: fmtPace(wc.paceMinPerKm),
         unit: '/km',
         icon: Icons.speed,
       ),
       MetricTile(
-        label: tx('Eğim', 'Incline'),
+        label: l10n.inclineLabel,
         value: wc.incline.toStringAsFixed(1),
         unit: '%',
         icon: Icons.terrain,
       ),
       MetricTile(
-        label: zone > 0
-            ? tx('Nabız · ${zoneNames[zone]}', 'HR · ${zoneNames[zone]}')
-            : tx('Nabız', 'Heart rate'),
+        label: zone > 0 ? l10n.hrZone(zoneNames[zone]) : l10n.heartRate,
         value: hr?.toString() ?? '--',
         unit: 'bpm',
         icon: Icons.favorite,
         color: zone > 0 ? zoneColors[zone] : null,
       ),
       MetricTile(
-        label: tx('Tırmanış', 'Elevation'),
+        label: l10n.elevation,
         value: wc.elevationM.toStringAsFixed(0),
         unit: 'm',
         icon: Icons.landscape,
@@ -571,7 +519,7 @@ class _Controls extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AdjustControl(
-          label: tx('Hız (km/s)', 'Speed (km/h)'),
+          label: l10n.speedMetric,
           value: wc.targetSpeed.toStringAsFixed(1),
           onMinus: () => wc.nudgeSpeed(-1),
           onPlus: () => wc.nudgeSpeed(1),
@@ -596,17 +544,9 @@ class _Controls extends StatelessWidget {
             child: SwitchListTile(
               secondary: const Icon(Icons.terrain),
               title: Text(
-                tx(
-                  'Eğim ayakları takılı (%${s.manualInclinePct.toStringAsFixed(1)})',
-                  'Incline risers fitted (${s.manualInclinePct.toStringAsFixed(1)}%)',
-                ),
+                l10n.inclineRisersFitted(s.manualInclinePct.toStringAsFixed(1)),
               ),
-              subtitle: Text(
-                tx(
-                  'Kalori ve tırmanış bu eğime göre hesaplanır',
-                  'Calories and elevation are calculated for this incline',
-                ),
-              ),
+              subtitle: Text(l10n.inclineCaloriesNote),
               value: s.manualInclineActive,
               onChanged: (v) => s.setManualIncline(active: v),
             ),
@@ -614,7 +554,7 @@ class _Controls extends StatelessWidget {
         ] else if (t?.supportsIncline ?? false) ...[
           const SizedBox(height: 12),
           AdjustControl(
-            label: tx('Eğim (%)', 'Incline (%)'),
+            label: l10n.inclinePercentLabel,
             value: wc.targetIncline.toStringAsFixed(0),
             onMinus: () => wc.nudgeIncline(-1),
             onPlus: () => wc.nudgeIncline(1),
@@ -626,11 +566,7 @@ class _Controls extends StatelessWidget {
             children: [
               for (final i in [0.0, 3.0, 6.0, 9.0, 12.0])
                 ActionChip(
-                  label: Text(
-                    isEn
-                        ? '${i.toStringAsFixed(0)}%'
-                        : '%${i.toStringAsFixed(0)}',
-                  ),
+                  label: Text(l10n.percentValue(i.toStringAsFixed(0))),
                   onPressed: () => wc.setIncline(i),
                 ),
             ],

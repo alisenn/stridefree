@@ -22,11 +22,8 @@ class WorkoutBackground {
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'workout',
-        channelName: tx('Aktif antrenman', 'Active workout'),
-        channelDescription: tx(
-          'Antrenman sürerken gösterilir; uygulamanın kapanmasını önler.',
-          'Shown during a workout; keeps the app from being closed.',
-        ),
+        channelName: l10n.activeWorkout,
+        channelDescription: l10n.foregroundNotificationDescription,
         onlyAlertOnce: true,
       ),
       iosNotificationOptions: const IOSNotificationOptions(

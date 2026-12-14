@@ -1,3 +1,5 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stride_free/l10n.dart';
 import 'package:stride_free/models.dart';
@@ -66,8 +68,8 @@ void main() {
   });
 
   test('English period titles and labels', () {
-    langOverride = AppLang.en;
-    addTearDown(() => langOverride = AppLang.tr);
+    applyLocale(const Locale('en'));
+    addTearDown(() => applyLocale(const Locale('tr')));
     final w = computePeriod(data, Period.week, 0, now: now);
     expect(w.title, 'This week');
     expect(w.labels.first, 'Mo');

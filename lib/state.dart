@@ -4,7 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show AppLifecycleListener;
+import 'package:flutter/widgets.dart' show AppLifecycleListener, Locale;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -40,13 +40,16 @@ class SettingsStore extends ChangeNotifier {
   /// UI language: 'system', 'tr' or 'en'.
   String language = prefs.getString('lang') ?? 'system';
 
+  /// Language for MaterialApp; null follows the phone's language.
+  Locale? get localeOverride => language == 'system' ? null : Locale(language);
+
   /// Applies the saved language choice to the l10n layer.
   void applyLanguage() {
-    langOverride = switch (language) {
-      'tr' => AppLang.tr,
-      'en' => AppLang.en,
-      _ => null,
-    };
+    applyLocale(switch (language) {
+      'tr' => const Locale('tr'),
+      'en' => const Locale('en'),
+      _ => resolvedSystemLocale(),
+    });
   }
 
   void setLanguage(String v) {
@@ -341,10 +344,7 @@ class DeviceManager extends ChangeNotifier {
           if (keepAlive && _lastMake != null) {
             _reconnectLoop();
           } else {
-            error = tx(
-              'Koşu bandı bağlantısı koptu.',
-              'Treadmill connection lost.',
-            );
+            error = l10n.treadmillConnectionLost;
             notifyListeners();
           }
         }
@@ -362,10 +362,7 @@ class DeviceManager extends ChangeNotifier {
   Future<void> _reconnectLoop() async {
     if (reconnecting) return;
     reconnecting = true;
-    error = tx(
-      'Bağlantı koptu, yeniden bağlanılıyor…',
-      'Connection lost, reconnecting…',
-    );
+    error = l10n.connectionLostReconnecting;
     notifyListeners();
     final make = _lastMake!;
     for (var i = 0; i < 24 && keepAlive && treadmill == null; i++) {
@@ -374,12 +371,7 @@ class DeviceManager extends ChangeNotifier {
       if (await _attach(make)) break;
     }
     reconnecting = false;
-    error = treadmill == null
-        ? tx(
-            'Koşu bandına yeniden bağlanılamadı.',
-            'Could not reconnect to the treadmill.',
-          )
-        : null;
+    error = treadmill == null ? l10n.couldNotReconnectTreadmill : null;
     notifyListeners();
   }
 
@@ -557,8 +549,8 @@ class WorkoutController extends ChangeNotifier {
   String get title =>
       program?.name ??
       (goal.type == GoalType.none
-          ? tx('Serbest Koşu', 'Free Run')
-          : '${tx('Hedef', 'Goal')}: ${goal.label}');
+          ? l10n.freeRun
+          : '${l10n.goal}: ${goal.label}');
 
   // ---------------- flow ----------------
 
@@ -632,7 +624,7 @@ class WorkoutController extends ChangeNotifier {
     _lastTick = _startTime;
     state = RunState.running;
     dev.keepAlive = true;
-    WorkoutBackground.start(title, tx('Antrenman başladı', 'Workout started'));
+    WorkoutBackground.start(title, l10n.workoutStarted);
     _armKick(force: true);
     await t.start();
     if (program != null) {

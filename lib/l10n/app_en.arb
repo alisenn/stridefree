@@ -1,0 +1,556 @@
+{
+  "@@locale": "en",
+  "about": "About",
+  "aboutDescription": "StrideFree – an open, free controller app for Bluetooth FTMS and FitShow treadmills. No subscription, no ads, no locked features. Your data is stored only on this device.",
+  "activeDays": "Active days",
+  "activeWorkout": "Active workout",
+  "add": "Add",
+  "addIntervalBlock": "Add interval block",
+  "addIntervals": "Add intervals",
+  "addSegment": "Add segment",
+  "age": "Age",
+  "all": "All",
+  "allFeaturesFree": "ALL FEATURES FREE",
+  "allTime": "All time",
+  "appleHealth": "Apple Health",
+  "appleHealthImportHelp": "Health → profile picture → \"Export All Health Data\". Pick export.xml from export.zip; you can choose which apps' records to import.",
+  "appleHealthiPhone": "From Apple Health (iPhone)",
+  "avgHR": "Avg HR",
+  "avgPace": "Avg pace",
+  "avgSpeed": "Avg speed",
+  "backUpJson": "Back up (.json)",
+  "backupFileWord": "backup",
+  "backupInfo": "Your data stays only on this device. Make a backup when switching phones and restore it on the new device with \"Choose file\" above.",
+  "backupTitle": "Backup",
+  "beltNotMovingHelp": "The belt isn't moving. Make sure the safety key is in place and, if needed, press Start on the treadmill itself; then you can set the speed here. Close any other app connected to the treadmill.",
+  "bluetoothOffHelp": "Bluetooth is off or permission was denied. Please turn it on.",
+  "briskWalk": "Brisk Walk",
+  "briskWalkDescription": "30 min easy-paced walk with a slight incline. Great for beginners.",
+  "builtPrograms": "Built-in programs",
+  "calories": "Calories",
+  "cancel": "Cancel",
+  "chooseFileImport": "Choose file and import",
+  "connect": "Connect",
+  "connectTreadmillFirst": "Connect a treadmill first",
+  "connectTreadmillFirstTurnDemo": "Connect to a treadmill first (or turn on Demo mode).",
+  "connectionLostReconnecting": "Connection lost, reconnecting…",
+  "connectionRestoredHelp": "Connection restored. Tap \"Resume\" to continue.",
+  "copyEdit": "Copy & edit",
+  "copySuffix": "{name} (copy)",
+  "@copySuffix": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "couldNotReadFile": "Could not read the file.",
+  "couldNotReconnectTreadmill": "Could not reconnect to the treadmill.",
+  "couldNotSave": "Could not save: {error}",
+  "@couldNotSave": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "couldNotScan": "Could not start scan: {error}",
+  "@couldNotScan": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "count": "Count",
+  "countdown3Seconds": "3-second countdown",
+  "countdownPrompt": "Does your treadmill also count down before starting? If so, we can turn off the app's 3-second countdown.",
+  "countdownSwitchHelp": "Turn off if your treadmill counts down by itself",
+  "csvColumnsHelp": "Columns: date, duration, distance, calories (e.g. \"05.11.2025 07:30, 32:10, 5.2, 310\").",
+  "csvHeadersError": "CSV headers not recognized. At least \"date\" and \"duration\" (or \"tarih\", \"süre\") columns are required.",
+  "customProgramsCount": "{count, plural, one{{count} custom program} other{{count} custom programs}}",
+  "@customProgramsCount": {
+    "description": "How many custom programs are in the backup",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "daysUnit": "days",
+  "delete": "Delete",
+  "deleteWorkout": "Delete workout?",
+  "demoTreadmill": "Demo Treadmill",
+  "description": "Description",
+  "disconnect": "Disconnect",
+  "distance": "Distance",
+  "done": "Done",
+  "duplicate": "Duplicate",
+  "durationMinutes": "{minutes} min",
+  "@durationMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "Object"
+      }
+    }
+  },
+  "edit": "Edit",
+  "editProgram": "Edit program",
+  "elevation": "Elevation",
+  "fast": "Fast",
+  "fastTime": "Fast time",
+  "fatBurnZone": "Fat Burn Zone",
+  "fatBurnZoneDescription": "40 min at a moderate pace, keeps heart rate in the 60–70% zone.",
+  "fileImportHelp": "Files exported from Garmin, Zwift, Strava and similar apps.",
+  "fileSaved": "{fileName} saved",
+  "@fileSaved": {
+    "placeholders": {
+      "fileName": {
+        "type": "Object"
+      }
+    }
+  },
+  "findHeartRateStrap": "Find heart-rate strap",
+  "findTreadmill": "Find treadmill",
+  "finish": "Finish",
+  "finishWorkout": "Finish workout?",
+  "finishWorkoutBody": "The treadmill will stop and the workout will be saved.",
+  "fitshowMilesHelp": "Turn on if the app speed differs from the treadmill display by 1.6x",
+  "fitshowProtocol": "FitShow protocol",
+  "fitshowTreadmill": "FitShow treadmill",
+  "fitshowTreadmills": "FitShow treadmills",
+  "foregroundNotificationDescription": "Shown during a workout; keeps the app from being closed.",
+  "free": "Free",
+  "freeRun": "Free Run",
+  "ftmsCompatible": "FTMS compatible",
+  "goal": "Goal",
+  "goalProgress": "Goal: {goal} — {percent}%",
+  "@goalProgress": {
+    "placeholders": {
+      "goal": {
+        "type": "Object"
+      },
+      "percent": {
+        "type": "Object"
+      }
+    }
+  },
+  "goals": "Goals",
+  "heartRate": "Heart rate",
+  "heartRateBpm": "Heart rate (bpm)",
+  "heartRateSensor": "Heart-rate sensor",
+  "heartRateStrap": "Heart-rate strap",
+  "heartRateStrapOptional": "Heart-rate strap (optional)",
+  "heartRateZones": "Heart-rate zones",
+  "height": "Height",
+  "hiitDescription": "8 rounds of 30 s sprint / 90 s recovery. Ideal for burning fat.",
+  "hillClimb": "Hill Climb",
+  "hillClimbDescription": "25 min of gradually rising incline, focused on leg strength.",
+  "history": "History",
+  "historyStatistics": "History & Statistics",
+  "hoursUnit": "h",
+  "hrZone": "HR · {zoneName}",
+  "@hrZone": {
+    "placeholders": {
+      "zoneName": {
+        "type": "Object"
+      }
+    }
+  },
+  "importAction": "Import",
+  "importAnotherApp": "Import from another app",
+  "importBackUpData": "Import / back up data",
+  "importFormats": "Import {formats}",
+  "@importFormats": {
+    "placeholders": {
+      "formats": {
+        "type": "Object"
+      }
+    }
+  },
+  "importIntro": "Add your past runs from Strava, Apple Health or files to your history in one go:",
+  "importResultSummary": "{added, plural, one{{added} workout added} other{{added} workouts added}}{programs, plural, =0{} one{, 1 program added} other{, {programs} programs added}}{duplicates, plural, =0{} one{ (1 duplicate skipped)} other{ ({duplicates} duplicates skipped)}}.",
+  "@importResultSummary": {
+    "description": "Result of importing activities and programs",
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "programs": {
+        "type": "int"
+      },
+      "duplicates": {
+        "type": "int"
+      }
+    }
+  },
+  "importSelectionSummary": "{runs} runs/walks · {km} km{dates}",
+  "@importSelectionSummary": {
+    "placeholders": {
+      "runs": {
+        "type": "Object"
+      },
+      "km": {
+        "type": "Object"
+      },
+      "dates": {
+        "type": "Object"
+      }
+    }
+  },
+  "importSkipDuplicates": "Workouts already saved will be skipped.",
+  "importedRun": "Imported run",
+  "incline30": "Incline 30",
+  "incline30Description": "12% incline, 4.8 km/h, 30 minutes. The classic incline walk.",
+  "inclineCaloriesNote": "Calories and elevation are calculated for this incline",
+  "inclineLabel": "Incline",
+  "inclinePercentLabel": "Incline (%)",
+  "inclineRisersFitted": "Incline risers fitted ({percent}%)",
+  "@inclineRisersFitted": {
+    "placeholders": {
+      "percent": {
+        "type": "Object"
+      }
+    }
+  },
+  "inclineShort": "incline %",
+  "keep": "Keep it",
+  "keepGoing": "Keep going",
+  "kmhUnit": "km/h",
+  "language": "Language",
+  "lastSegment": "Last segment — {time}",
+  "@lastSegment": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "lastWeek": "Last week",
+  "longestRun": "Longest run",
+  "manualIncline": "Manual incline",
+  "manualInclineHelp": "To measure: with the feet attached, subtract the rear end height from the front end height, divide by the treadmill length and multiply by 100. Example: 5 cm difference, 100 cm length → 5 / 100 × 100 = 5% (e.g. Relax RL-890: the maker specifies 5 cm manual incline).",
+  "manualInclineSwitchHelp": "Turn on if incline is set by raising the front feet (treadmills without motorized incline)",
+  "manualSpreadsheetCSV": "Manual spreadsheet (CSV)",
+  "maxHR": "Max HR",
+  "maxSpeed": "Max speed",
+  "maxSpeedValue": "max {speed} km/h",
+  "@maxSpeedValue": {
+    "placeholders": {
+      "speed": {
+        "type": "Object"
+      }
+    }
+  },
+  "minutesShort": "{minutes}min",
+  "@minutesShort": {
+    "placeholders": {
+      "minutes": {
+        "type": "Object"
+      }
+    }
+  },
+  "minutesUnit": "min",
+  "month": "Month",
+  "myData": "My data",
+  "myProgram": "My program",
+  "myPrograms": "My programs",
+  "myTreadmillHasManualIncline": "My treadmill has manual incline",
+  "name": "Name",
+  "newProgram": "New program",
+  "nextSegment": "Next: {speed} km/h{incline, plural, =0{} other{ · {incline}%}} — {remaining}",
+  "@nextSegment": {
+    "description": "Upcoming program segment",
+    "placeholders": {
+      "speed": {
+        "type": "Object"
+      },
+      "incline": {
+        "type": "int"
+      },
+      "remaining": {
+        "type": "Object"
+      }
+    }
+  },
+  "niceWork": "Nice work!",
+  "noBluetoothWebHelp": "This device/browser does not support Bluetooth LE. On the web, use Chrome or Edge.",
+  "noDevicesFound": "No devices found",
+  "noHeartRateServiceFound": "No heart-rate service found on this device.",
+  "noSupportedTreadmillProtocolFound": "No supported treadmill protocol found on this device (FTMS or FitShow).",
+  "noTreadmillConnected": "No treadmill connected",
+  "noWorkoutsPeriod": "No workouts in this period.",
+  "noWorkoutsTitle": "No workouts yet. Go for your first run!",
+  "notABackupError": "This is not a StrideFree backup file.",
+  "notEnoughDataChart": "Not enough data for a chart",
+  "pace": "Pace",
+  "pause": "Pause",
+  "paused": "PAUSED",
+  "periodDelta": "{arrow} {percent}% vs {comparison}",
+  "@periodDelta": {
+    "placeholders": {
+      "arrow": {
+        "type": "Object"
+      },
+      "percent": {
+        "type": "Object"
+      },
+      "comparison": {
+        "type": "Object"
+      }
+    }
+  },
+  "periodSummary": "{title} · {count, plural, one{{count} workout} other{{count} workouts}}",
+  "@periodSummary": {
+    "description": "Period header, e.g. November 2026 · 4 workouts",
+    "placeholders": {
+      "title": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "preferFitShowProtocol": "Prefer FitShow protocol",
+  "previousMonth": "the previous month",
+  "previousWeek": "the previous week",
+  "previousYear": "the previous year",
+  "profile": "Profile",
+  "profileAndSettings": "Profile & Settings",
+  "profileFormulaHelp": "Calories are based on your weight (ACSM formula), heart-rate zones on your age (max {maxHr} bpm). If the treadmill doesn't count steps, they're estimated from your height and speed (≈).",
+  "@profileFormulaHelp": {
+    "placeholders": {
+      "maxHr": {
+        "type": "Object"
+      }
+    }
+  },
+  "profileSettings": "Profile settings",
+  "program5kDescription": "60 s run / 90 s walk × 8. The plan that takes you from zero to 5K.",
+  "program5kPrepWeek1": "5K Prep – Week 1",
+  "programDurationKm": "{minutes} min · ~{km} km",
+  "@programDurationKm": {
+    "placeholders": {
+      "minutes": {
+        "type": "Object"
+      },
+      "km": {
+        "type": "Object"
+      }
+    }
+  },
+  "programTotal": "Total {duration} · ~{km} km",
+  "@programTotal": {
+    "placeholders": {
+      "duration": {
+        "type": "Object"
+      },
+      "km": {
+        "type": "Object"
+      }
+    }
+  },
+  "programs": "Programs",
+  "pyramidDescription": "Speed 7→11→7 km/h, 2 min per step.",
+  "pyramidRun": "Pyramid Run",
+  "quickStart": "Quick start",
+  "reconnectFailedHelp": "Could not reconnect to the treadmill. Your workout is kept; tap \"Finish\" to save it.",
+  "recoveryMessage": "The app closed during a workout. Last saved state:",
+  "repeats": "Repeats",
+  "repsUnit": "reps",
+  "resume": "Resume",
+  "run": "Run",
+  "runSource": "Run ({source})",
+  "@runSource": {
+    "placeholders": {
+      "source": {
+        "type": "Object"
+      }
+    }
+  },
+  "safetyControl": "Safety & control",
+  "save": "Save",
+  "saveHistory": "Save to history",
+  "saveTCXStravaGarmin": "Save as TCX (Strava / Garmin)",
+  "scanHeartRateHint": "Put on your chest strap or turn on heart-rate broadcast on your watch.",
+  "scanHint": "Turn on the treadmill. Treadmills with FTMS or FitShow modules are supported.",
+  "scanShowAllHelp": "Turn on if your treadmill is not listed",
+  "searching": "Searching…",
+  "secondsShort": "{seconds}s",
+  "@secondsShort": {
+    "placeholders": {
+      "seconds": {
+        "type": "Object"
+      }
+    }
+  },
+  "secondsUnit": "s",
+  "segmentProgress": "Segment {index}/{total}",
+  "@segmentProgress": {
+    "placeholders": {
+      "index": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "segmentTitle": "Segment {number}",
+  "@segmentTitle": {
+    "placeholders": {
+      "number": {
+        "type": "Object"
+      }
+    }
+  },
+  "segmentsCount": "{count} segments",
+  "@segmentsCount": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "showAllBluetoothDevices": "Show all Bluetooth devices",
+  "slow": "Slow",
+  "slowTime": "Slow time",
+  "sourceApps": "Source apps:",
+  "speedHero": "SPEED km/h",
+  "speedLimit": "Speed limit",
+  "speedMetric": "Speed (km/h)",
+  "speedStep": "Speed step (+/-)",
+  "speedTarget": "target {speed}",
+  "@speedTarget": {
+    "placeholders": {
+      "speed": {
+        "type": "Object"
+      }
+    }
+  },
+  "start": "Start",
+  "startProgram": "Start program",
+  "steps": "Steps",
+  "strava": "From Strava",
+  "stravaAppleHealthTCXGPX": "Strava, Apple Health, TCX, GPX, CSV · back up / restore",
+  "stravaImportHelp": "strava.com → Settings → My Account → \"Download or Delete Your Account\". Pick the activities.csv file from the zip you receive.",
+  "streak": "Streak",
+  "streakCount": "{count, plural, one{{count} day} other{{count} days}}",
+  "@streakCount": {
+    "description": "Streak length, e.g. 3 days",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stridefreeBackup": "StrideFree backup",
+  "supportedTreadmills": "Treadmills with FTMS or FitShow modules are supported",
+  "system": "System",
+  "tcxGPXFiles": "TCX / GPX files",
+  "thisMonth": "This month",
+  "thisPointLastMonth": "this point last month",
+  "thisPointLastWeek": "this point last week",
+  "thisPointLastYear": "this point last year",
+  "thisWeek": "This week",
+  "thisYear": "This year",
+  "timeHero": "TIME",
+  "timeLabel": "time",
+  "timeLeft": "{time} left",
+  "@timeLeft": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "timeMetric": "Time",
+  "total": "Total",
+  "transferData": "Transfer data",
+  "treadmillConnectionLost": "Treadmill connection lost.",
+  "treadmillConnectionLostWorkoutPaused": "Treadmill connection lost. Workout paused and saved; reconnecting…",
+  "treadmillNoCommandsHelp": "This treadmill doesn't accept commands from apps. Use its own buttons or remote; StrideFree keeps recording time, speed and distance.",
+  "treadmillNotConnectedHelp": "Treadmill not connected. You can resume once it reconnects.",
+  "treadmillSpeedMiles": "Treadmill speed in miles",
+  "treadmillSummary": "{speed} km/h · max {maxSpeed} km/h{incline, plural, =0{} other{ · incline {incline}%}}",
+  "@treadmillSummary": {
+    "description": "Treadmill card: current speed, max speed and max incline",
+    "placeholders": {
+      "speed": {
+        "type": "Object"
+      },
+      "maxSpeed": {
+        "type": "Object"
+      },
+      "incline": {
+        "type": "int"
+      }
+    }
+  },
+  "turnOffCountdown": "Turn off countdown",
+  "unfinishedWorkout": "Unfinished workout",
+  "unreadableItems": "Unreadable: {errors}",
+  "@unreadableItems": {
+    "placeholders": {
+      "errors": {
+        "type": "Object"
+      }
+    }
+  },
+  "unrecognizedFileFormat": "Unrecognized file format.",
+  "useFitShowIfTreadmillSupports": "Use FitShow if the treadmill supports both FTMS and FitShow",
+  "walkSource": "Walk ({source})",
+  "@walkSource": {
+    "placeholders": {
+      "source": {
+        "type": "Object"
+      }
+    }
+  },
+  "week": "Week",
+  "weeklyGoal": "Weekly goal",
+  "weight": "Weight",
+  "workoutStarted": "Workout started",
+  "workouts": "Workouts",
+  "workoutsCount": "{count} workouts",
+  "@workoutsCount": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "year": "Year",
+  "yearsUnit": "yrs",
+  "zoneRow": "Zone {zone} · {zoneName}",
+  "@zoneRow": {
+    "placeholders": {
+      "zone": {
+        "type": "Object"
+      },
+      "zoneName": {
+        "type": "Object"
+      }
+    }
+  },
+  "percentValue": "{value}%",
+  "@percentValue": {
+    "description": "A percentage; the sign goes before the number in Turkish"
+  },
+  "zoneEmpty": "—",
+  "zoneWarmup": "Warm-up",
+  "zoneFatBurn": "Fat burn",
+  "zoneAerobic": "Aerobic",
+  "zoneAnaerobic": "Anaerobic",
+  "zoneMaximum": "Maximum",
+  "homeStreak": "{count, plural, one{{count}-day streak} other{{count}-day streak}}",
+  "@homeStreak": {
+    "description": "Current streak on the home screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
+}
