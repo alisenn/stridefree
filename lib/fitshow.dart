@@ -125,6 +125,8 @@ class FitShowTreadmill extends Treadmill {
   double _targetSpeed = 0;
   double _targetIncline = 0;
   bool _pendingTarget = false;
+  bool _waitingForStart = false;
+  Completer<void>? _startCompleter;
 
   FitShowTreadmill._(this.device, this.speedFactor);
 
@@ -136,6 +138,17 @@ class FitShowTreadmill extends Treadmill {
   Stream<TreadmillData> get data => _data.stream;
   @override
   Stream<bool> get connection => _conn.stream;
+
+  @override
+  bool get supportsStartDetection => true;
+
+  @override
+  Future<void> waitForStart() {
+    if (state == fsStateRunning) return Future<void>.value();
+    final c = _startCompleter;
+    if (c == null) return Future<void>.value();
+    return c.future;
+  }
 
   /// Built on a device that is already connected with services discovered.
   static Future<FitShowTreadmill?> tryAttach(
@@ -256,6 +269,11 @@ class FitShowTreadmill extends Treadmill {
     final st = parseFitShowStatus(p, speedFactor: speedFactor);
     if (st == null) return;
     state = st.state;
+    if (state == fsStateRunning && _waitingForStart) {
+      _waitingForStart = false;
+      final c = _startCompleter;
+      if (c != null && !c.isCompleted) c.complete();
+    }
     // The treadmill ignores speed commands during countdown; apply the target once RUNNING.
     if (state == fsStateRunning && _pendingTarget) {
       _pendingTarget = false;
@@ -281,8 +299,9 @@ class FitShowTreadmill extends Treadmill {
 
   @override
   Future<void> start() async {
-    _pendingTarget = true;
     if (state == fsStateRunning) return;
+    _waitingForStart = true;
+    _startCompleter = Completer<void>();
     _send([fsControl, fsCtrlStart, 0, 0, 0, 0, 0, 0, 0, 0]);
   }
 

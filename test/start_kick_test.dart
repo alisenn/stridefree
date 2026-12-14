@@ -70,25 +70,13 @@ void main() {
     },
   );
 
-  test(
-    'resent at 3 and 6 s even if the treadmill echoes the target, then stops',
-    () {
-      reported(
-        4.9,
-      ); // treadmill reports the target but the actual speed differs
-      wc.debugKick(t0.add(const Duration(seconds: 3)));
-      expect(t.speeds, [5.0], reason: '3 s: forced send');
-      wc.debugKick(t0.add(const Duration(seconds: 4)));
-      expect(t.speeds, [5.0], reason: 'at 3 s intervals');
-      wc.debugKick(t0.add(const Duration(seconds: 6)));
-      expect(t.speeds, [5.0, 5.0], reason: '6 s: last forced send');
-      wc.debugKick(t0.add(const Duration(seconds: 7)));
-      expect(t.speeds, [5.0, 5.0], reason: 'window over, at target');
-      reported(2.0); // user slowed down from the console
-      wc.debugKick(t0.add(const Duration(seconds: 10)));
-      expect(t.speeds, [5.0, 5.0]);
-    },
-  );
+  test('does not resend while the treadmill reports the target', () {
+    reported(4.9); // within tolerance: the treadmill is already at the target
+    wc.debugKick(t0.add(const Duration(seconds: 3)));
+    expect(t.speeds, isEmpty, reason: 'no forced resend');
+    wc.debugKick(t0.add(const Duration(seconds: 6)));
+    expect(t.speeds, isEmpty);
+  });
 
   test(
     'if the treadmill is still stopped after 20 s, a warning is shown and commands stop',
@@ -118,7 +106,7 @@ void main() {
     wc.targetIncline = 5;
     dev.last = const TreadmillData(speedKmh: 5.0, inclinePct: 0);
     wc.debugKick(t0.add(const Duration(seconds: 3)));
-    expect(t.speeds, [5.0], reason: 'speed is forced as well');
+    expect(t.speeds, isEmpty, reason: 'speed is already at the target');
     expect(t.inclines, [5]);
   });
 }

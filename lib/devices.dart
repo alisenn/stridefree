@@ -38,6 +38,15 @@ abstract class Treadmill {
   /// It is then operated with its own buttons; the app still records.
   bool get controllable => true;
 
+  /// True when the driver can tell when the belt actually starts after [start].
+  /// Some FTMS treadmills echo the target speed during their own countdown, so
+  /// the speed itself is not a reliable start signal.
+  bool get supportsStartDetection => false;
+
+  /// Completes when the belt actually starts after [start].
+  /// Drivers without start detection complete immediately.
+  Future<void> waitForStart() async {}
+
   Future<void> start();
   Future<void> pause();
   Future<void> stop();
@@ -283,6 +292,13 @@ Future<Treadmill> connectAnyTreadmill(
   throw Exception(l10n.noSupportedTreadmillProtocolFound);
 }
 
+/// Whether FTMS treadmill data proves that the belt is already moving.
+/// `speed` is intentionally not used: treadmills may report the target speed
+/// while they are still in their own countdown.
+@visibleForTesting
+bool treadmillDataStarted(TreadmillData d) =>
+    (d.elapsedS ?? 0) > 0 || (d.totalDistanceM ?? 0) > 0;
+
 class FtmsTreadmill extends Treadmill {
   final BluetoothDevice device;
   FtmsControl? _ctl;
@@ -291,6 +307,9 @@ class FtmsTreadmill extends Treadmill {
   final _conn = StreamController<bool>.broadcast();
   final List<StreamSubscription> _subs = [];
   TreadmillData _merged = const TreadmillData();
+  bool _supportsStartDetection = false;
+  bool _awaitingStart = false;
+  Completer<void>? _startCompleter;
 
   FtmsTreadmill._(this.device);
 
@@ -303,6 +322,17 @@ class FtmsTreadmill extends Treadmill {
   Stream<TreadmillData> get data => _data.stream;
   @override
   Stream<bool> get connection => _conn.stream;
+
+  @override
+  bool get supportsStartDetection => _supportsStartDetection;
+
+  @override
+  Future<void> waitForStart() {
+    if (!_supportsStartDetection) return Future<void>.value();
+    final c = _startCompleter;
+    if (c == null || c.isCompleted) return Future<void>.value();
+    return c.future;
+  }
 
   static Future<FtmsTreadmill> attach(
     BluetoothDevice device,
@@ -327,7 +357,16 @@ class FtmsTreadmill extends Treadmill {
     if (dataC != null) {
       _subs.add(
         dataC.onValueReceived.listen((v) {
-          _merged = _merged.merge(parseTreadmillData(v));
+          final parsed = parseTreadmillData(v);
+          if (parsed.elapsedS != null || parsed.totalDistanceM != null) {
+            _supportsStartDetection = true;
+          }
+          if (_awaitingStart && treadmillDataStarted(parsed)) {
+            _awaitingStart = false;
+            final c = _startCompleter;
+            if (c != null && !c.isCompleted) c.complete();
+          }
+          _merged = _merged.merge(parsed);
           _data.add(_merged);
         }),
       );
@@ -386,7 +425,17 @@ class FtmsTreadmill extends Treadmill {
   }
 
   @override
-  Future<void> start() => _cmd([0x07]);
+  Future<void> start() async {
+    _awaitingStart = true;
+    _startCompleter = Completer<void>();
+    await _cmd([0x07]);
+    if (!_supportsStartDetection) {
+      _awaitingStart = false;
+      final c = _startCompleter;
+      if (c != null && !c.isCompleted) c.complete();
+    }
+  }
+
   @override
   Future<void> pause() => _cmd([0x08, 0x02]);
   @override
