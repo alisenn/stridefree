@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
+import 'diagnostics.dart';
 import 'fitshow.dart';
 import 'l10n.dart';
 import 'models.dart';
@@ -135,6 +136,17 @@ int parseHeartRate(List<int> b) {
   return b[1];
 }
 
+/// Compact, human-readable summary used in the Bluetooth diagnostic log.
+String _dataSummary(TreadmillData d) => [
+  if (d.speedKmh != null) 'speed=${d.speedKmh}',
+  if (d.inclinePct != null) 'incline=${d.inclinePct}',
+  if (d.totalDistanceM != null) 'distance=${d.totalDistanceM}m',
+  if (d.kcal != null) 'kcal=${d.kcal}',
+  if (d.heartRate != null) 'hr=${d.heartRate}',
+  if (d.elapsedS != null) 'elapsed=${d.elapsedS}s',
+  if (d.steps != null) 'steps=${d.steps}',
+].join(' ');
+
 // ---------------------------------------------------------------------------
 // FTMS Control Point (0x2AD9) protocol — Bluetooth-independent, testable
 // ---------------------------------------------------------------------------
@@ -186,17 +198,27 @@ class FtmsControl {
   /// Writes the command and returns the response's result code (null on timeout).
   Future<int?> _send(List<int> cmd) async {
     _pendingOp = cmd.first;
+    DiagnosticsLog.instance.event('FTMS', 'TX control ${hexBytes(cmd)}');
     final c = _pending = Completer<List<int>>();
     try {
       await _write(cmd);
     } catch (e) {
+      DiagnosticsLog.instance.event('FTMS', 'TX control error: $e');
       debugPrint('FTMS yazma hatası: $e');
       return null;
     }
     try {
       final r = await c.future.timeout(timeout);
+      DiagnosticsLog.instance.event(
+        'FTMS',
+        'RX control op=${cmd.first} result=${r[2]}',
+      );
       return r[2];
     } on TimeoutException {
+      DiagnosticsLog.instance.event(
+        'FTMS',
+        'RX control timeout op=${cmd.first}',
+      );
       return null;
     } finally {
       _pending = null;
@@ -269,10 +291,20 @@ Future<Treadmill> connectAnyTreadmill(
     license: kBleLicense,
     timeout: const Duration(seconds: 15),
   );
+  DiagnosticsLog.instance.event(
+    'BLE',
+    'Bluetooth device connected: name="${device.platformName}" '
+        'adv="${device.advName}" id=${device.remoteId}',
+  );
   try {
     final services = await device.discoverServices();
+    DiagnosticsLog.instance.event(
+      'BLE',
+      'Services: ${services.map((s) => s.uuid.str).join(', ')}',
+    );
     final ftms = services.where((s) => s.uuid == ftmsService).firstOrNull;
     if (ftms != null && !preferFitShow) {
+      DiagnosticsLog.instance.event('FTMS', 'Selected standard FTMS driver');
       return await FtmsTreadmill.attach(device, ftms);
     }
     final fs = await FitShowTreadmill.tryAttach(
@@ -282,12 +314,23 @@ Future<Treadmill> connectAnyTreadmill(
       weightKg: weightKg,
       miles: fitshowMiles,
     );
-    if (fs != null) return fs;
-    if (ftms != null) return await FtmsTreadmill.attach(device, ftms);
+    if (fs != null) {
+      DiagnosticsLog.instance.event('FITSHOW', 'Selected FitShow driver');
+      return fs;
+    }
+    if (ftms != null) {
+      DiagnosticsLog.instance.event(
+        'FTMS',
+        'Selected standard FTMS driver (FitShow unavailable)',
+      );
+      return await FtmsTreadmill.attach(device, ftms);
+    }
   } catch (e) {
+    DiagnosticsLog.instance.event('BLE', 'Treadmill attach failed: $e');
     await device.disconnect();
     rethrow;
   }
+  DiagnosticsLog.instance.event('BLE', 'No supported treadmill protocol found');
   await device.disconnect();
   throw Exception(l10n.noSupportedTreadmillProtocolFound);
 }
@@ -344,8 +387,13 @@ class FtmsTreadmill extends Treadmill {
   }
 
   Future<void> _setup(BluetoothService ftms) async {
+    DiagnosticsLog.instance.event(
+      'FTMS',
+      'Setup name="$name" id=${device.remoteId}',
+    );
     _subs.add(
       device.connectionState.listen((s) {
+        DiagnosticsLog.instance.event('FTMS', 'Connection state: $s');
         _conn.add(s == BluetoothConnectionState.connected);
       }),
     );
@@ -358,6 +406,11 @@ class FtmsTreadmill extends Treadmill {
       _subs.add(
         dataC.onValueReceived.listen((v) {
           final parsed = parseTreadmillData(v);
+          final summary = _dataSummary(parsed);
+          DiagnosticsLog.instance.event(
+            'FTMS',
+            'RX data ${hexBytes(v)}${summary.isEmpty ? '' : ' -> $summary'}',
+          );
           if (parsed.elapsedS != null || parsed.totalDistanceM != null) {
             _supportsStartDetection = true;
           }
@@ -371,38 +424,71 @@ class FtmsTreadmill extends Treadmill {
         }),
       );
       await dataC.setNotifyValue(true);
+      DiagnosticsLog.instance.event('FTMS', 'Treadmill data notifications on');
     }
 
     final sr = find(speedRangeChar);
     if (sr != null) {
       try {
-        final r = _Reader(await sr.read());
+        final raw = await sr.read();
+        DiagnosticsLog.instance.event(
+          'FTMS',
+          'RX speed range ${hexBytes(raw)}',
+        );
+        final r = _Reader(raw);
         if (r.has(4)) {
           minSpeed = r.u16() / 100;
           maxSpeed = r.u16() / 100;
         }
         if (r.has(2)) _speedStep = r.u16() / 100;
-      } catch (_) {}
+        DiagnosticsLog.instance.event(
+          'FTMS',
+          'Speed range min=$minSpeed max=$maxSpeed step=$_speedStep',
+        );
+      } catch (e) {
+        DiagnosticsLog.instance.event('FTMS', 'Speed range read failed: $e');
+      }
     }
     final ir = find(inclineRangeChar);
     supportsIncline = ir != null;
     if (ir != null) {
       try {
-        final r = _Reader(await ir.read());
+        final raw = await ir.read();
+        DiagnosticsLog.instance.event(
+          'FTMS',
+          'RX incline range ${hexBytes(raw)}',
+        );
+        final r = _Reader(raw);
         if (r.has(4)) {
           minIncline = r.s16() / 10;
           maxIncline = r.s16() / 10;
         }
-      } catch (_) {}
+        DiagnosticsLog.instance.event(
+          'FTMS',
+          'Incline range min=$minIncline max=$maxIncline',
+        );
+      } catch (e) {
+        DiagnosticsLog.instance.event('FTMS', 'Incline range read failed: $e');
+      }
     }
 
     final cp = find(controlPointChar);
     if (cp != null) {
       final ind = StreamController<List<int>>.broadcast();
-      _subs.add(cp.onValueReceived.listen(ind.add));
+      _subs.add(
+        cp.onValueReceived.listen((v) {
+          DiagnosticsLog.instance.event('FTMS', 'RX control ${hexBytes(v)}');
+          ind.add(v);
+        }),
+      );
       try {
         await cp.setNotifyValue(true); // indication: command responses
+        DiagnosticsLog.instance.event('FTMS', 'Control point notifications on');
       } catch (e) {
+        DiagnosticsLog.instance.event(
+          'FTMS',
+          'Control point notification setup failed: $e',
+        );
         debugPrint('FTMS control point bildirimi açılamadı: $e');
       }
       _ctl = FtmsControl(
@@ -410,6 +496,8 @@ class FtmsTreadmill extends Treadmill {
         ind.stream,
       );
       await _ctl!.init(); // Request Control
+    } else {
+      DiagnosticsLog.instance.event('FTMS', 'No control point characteristic');
     }
   }
 
@@ -420,12 +508,17 @@ class FtmsTreadmill extends Treadmill {
   Future<void> _cmd(List<int> bytes) async {
     final r = await _ctl?.command(bytes);
     if (r != null && r != ftmsSuccess) {
+      DiagnosticsLog.instance.event(
+        'FTMS',
+        'Command ${bytes.first} rejected: result=$r',
+      );
       debugPrint('FTMS komutu ${bytes.first} reddedildi: sonuç $r');
     }
   }
 
   @override
   Future<void> start() async {
+    DiagnosticsLog.instance.event('FTMS', 'Start requested');
     _awaitingStart = true;
     _startCompleter = Completer<void>();
     await _cmd([0x07]);
@@ -437,9 +530,16 @@ class FtmsTreadmill extends Treadmill {
   }
 
   @override
-  Future<void> pause() => _cmd([0x08, 0x02]);
+  Future<void> pause() {
+    DiagnosticsLog.instance.event('FTMS', 'Pause requested');
+    return _cmd([0x08, 0x02]);
+  }
+
   @override
-  Future<void> stop() => _cmd([0x08, 0x01]);
+  Future<void> stop() {
+    DiagnosticsLog.instance.event('FTMS', 'Stop requested');
+    return _cmd([0x08, 0x01]);
+  }
 
   @override
   Future<void> setSpeed(double kmh) {
@@ -449,6 +549,10 @@ class FtmsTreadmill extends Treadmill {
       max: maxSpeed,
       step: _speedStep,
     );
+    DiagnosticsLog.instance.event(
+      'FTMS',
+      'Target speed requested: $kmh km/h -> $v (0.01 km/h)',
+    );
     return _cmd([0x02, v & 0xFF, (v >> 8) & 0xFF]);
   }
 
@@ -457,11 +561,16 @@ class FtmsTreadmill extends Treadmill {
     if (!supportsIncline) return Future.value();
     var v = (pct.clamp(minIncline, maxIncline) * 10).round();
     if (v < 0) v += 0x10000;
+    DiagnosticsLog.instance.event(
+      'FTMS',
+      'Target incline requested: $pct% -> $v (0.1%)',
+    );
     return _cmd([0x03, v & 0xFF, (v >> 8) & 0xFF]);
   }
 
   @override
   Future<void> disconnect() async {
+    DiagnosticsLog.instance.event('FTMS', 'Disconnect: $name');
     for (final s in _subs) {
       await s.cancel();
     }
@@ -565,25 +674,44 @@ class HeartRateMonitor {
 
   static Future<HeartRateMonitor> connect(BluetoothDevice device) async {
     final m = HeartRateMonitor._(device);
+    DiagnosticsLog.instance.event(
+      'HR',
+      'Connect name="${device.platformName}" id=${device.remoteId}',
+    );
     await device.connect(
       license: kBleLicense,
       timeout: const Duration(seconds: 15),
     );
+    DiagnosticsLog.instance.event('HR', 'Bluetooth connected');
     final services = await device.discoverServices();
     final svc = services.where((s) => s.uuid == hrService).firstOrNull;
     final c = svc?.characteristics
         .where((c) => c.uuid == hrMeasurementChar)
         .firstOrNull;
     if (c == null) {
+      DiagnosticsLog.instance.event('HR', 'No heart-rate service found');
       await device.disconnect();
       throw Exception(l10n.noHeartRateServiceFound);
     }
-    m._subs.add(c.onValueReceived.listen((v) => m._hr.add(parseHeartRate(v))));
+    m._subs.add(
+      device.connectionState.listen((s) {
+        DiagnosticsLog.instance.event('HR', 'Connection state: $s');
+      }),
+    );
+    m._subs.add(
+      c.onValueReceived.listen((v) {
+        final bpm = parseHeartRate(v);
+        DiagnosticsLog.instance.event('HR', 'RX ${hexBytes(v)} -> $bpm bpm');
+        m._hr.add(bpm);
+      }),
+    );
     await c.setNotifyValue(true);
+    DiagnosticsLog.instance.event('HR', 'Heart-rate notifications on');
     return m;
   }
 
   Future<void> disconnect() async {
+    DiagnosticsLog.instance.event('HR', 'Disconnect: $name');
     for (final s in _subs) {
       await s.cancel();
     }

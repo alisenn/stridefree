@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'diagnostics.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'screens/history.dart';
@@ -15,6 +16,7 @@ Future<void> main() async {
   prefs = await SharedPreferences.getInstance();
 
   final settings = SettingsStore()..applyLanguage();
+  await DiagnosticsLog.instance.init(enabled: settings.diagnosticsLogEnabled);
   final history = HistoryStore();
   final devices = DeviceManager();
   final workout = WorkoutController(devices, settings, history);
