@@ -13,9 +13,16 @@ const zoneColors = [
   Color(0xFFFF8A65), // 4 anaerobic
   Color(0xFFE57373), // 5 maximum
 ];
-List<String> get zoneNames => isEn
-    ? const ['—', 'Warm-up', 'Fat burn', 'Aerobic', 'Anaerobic', 'Maximum']
-    : const ['—', 'Isınma', 'Yağ yakımı', 'Aerobik', 'Anaerobik', 'Maksimum'];
+
+/// Heart-rate zone names (0 = no data).
+List<String> get zoneNames => [
+  l10n.zoneEmpty,
+  l10n.zoneWarmup,
+  l10n.zoneFatBurn,
+  l10n.zoneAerobic,
+  l10n.zoneAnaerobic,
+  l10n.zoneMaximum,
+];
 
 class MetricTile extends StatelessWidget {
   final String label;
@@ -314,7 +321,7 @@ class SampleLineChart extends StatelessWidget {
         height: 160,
         child: Center(
           child: Text(
-            tx('Grafik için yeterli veri yok', 'Not enough data for a chart'),
+            l10n.notEnoughDataChart,
             style: TextStyle(color: cs.onSurfaceVariant),
           ),
         ),
@@ -368,11 +375,8 @@ class SampleLineChart extends StatelessWidget {
                 ),
                 getTitlesWidget: (v, m) => Text(
                   values.length * 5 < 180
-                      ? tx('${(v * 5).round()}sn', '${(v * 5).round()}s')
-                      : tx(
-                          '${(v * 5 / 60).round()}dk',
-                          '${(v * 5 / 60).round()}min',
-                        ),
+                      ? l10n.secondsShort((v * 5).round())
+                      : l10n.minutesShort((v * 5 / 60).round()),
                   style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant),
                 ),
               ),

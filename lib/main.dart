@@ -33,13 +33,41 @@ Future<void> main() async {
   );
 }
 
-class StrideFreeApp extends StatelessWidget {
+class StrideFreeApp extends StatefulWidget {
   const StrideFreeApp({super.key});
 
   @override
+  State<StrideFreeApp> createState() => _StrideFreeAppState();
+}
+
+class _StrideFreeAppState extends State<StrideFreeApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Update the strings when the phone language changes while "system" is selected.
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    final settings = context.read<SettingsStore>();
+    if (settings.language == 'system') settings.applyLanguage();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // Rebuild the whole tree when the language changes (texts are read live via tx()).
+    // Rebuild the whole tree when the language changes (the selected tab is kept).
     final lang = context.select<SettingsStore, String>((s) => s.language);
+    final locale = context.select<SettingsStore, Locale?>(
+      (s) => s.localeOverride,
+    );
     ThemeData theme(Brightness b) => ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
@@ -51,7 +79,9 @@ class StrideFreeApp extends StatelessWidget {
     return MaterialApp(
       key: ValueKey(lang),
       title: 'StrideFree',
-      locale: Locale(appLang.name),
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       debugShowCheckedModeBanner: false,
       theme: theme(Brightness.light),
       darkTheme: theme(Brightness.dark),
@@ -87,20 +117,20 @@ class _RootNavState extends State<RootNav> {
       barrierDismissible: false,
       builder: (c) => AlertDialog(
         icon: const Icon(Icons.restore),
-        title: Text(tx('Yarım kalan antrenman', 'Unfinished workout')),
+        title: Text(l10n.unfinishedWorkout),
         content: Text(
-          '${tx('Uygulama antrenman sırasında kapanmış. Son kaydedilen hâli:', 'The app closed during a workout. Last saved state:')}\n\n'
+          '${l10n.recoveryMessage}\n\n'
           '${s.title}\n${fmtDuration(s.durationSec)} · '
           '${s.distanceKm.toStringAsFixed(2)} km · ${s.kcal.round()} kcal',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: Text(tx('Sil', 'Delete')),
+            child: Text(l10n.delete),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: Text(tx('Geçmişe kaydet', 'Save to history')),
+            child: Text(l10n.saveHistory),
           ),
         ],
       ),
@@ -130,19 +160,19 @@ class _RootNavState extends State<RootNav> {
         destinations: [
           NavigationDestination(
             icon: const Icon(Icons.directions_run),
-            label: tx('Koşu', 'Run'),
+            label: l10n.run,
           ),
           NavigationDestination(
             icon: const Icon(Icons.view_timeline),
-            label: tx('Programlar', 'Programs'),
+            label: l10n.programs,
           ),
           NavigationDestination(
             icon: const Icon(Icons.insights),
-            label: tx('Geçmiş', 'History'),
+            label: l10n.history,
           ),
           NavigationDestination(
             icon: const Icon(Icons.person),
-            label: tx('Profil', 'Profile'),
+            label: l10n.profile,
           ),
         ],
       ),

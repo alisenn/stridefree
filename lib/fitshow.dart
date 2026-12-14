@@ -131,7 +131,7 @@ class FitShowTreadmill extends Treadmill {
   @override
   String get name => device.platformName.isNotEmpty
       ? device.platformName
-      : tx('FitShow bandı', 'FitShow treadmill');
+      : l10n.fitshowTreadmill;
   @override
   Stream<TreadmillData> get data => _data.stream;
   @override

@@ -6,47 +6,70 @@ enum Period { week, month, year, all }
 
 enum Metric { distance, time, calories, count }
 
-List<String> get monthShort => isEn
-    ? const [
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Oct',
-        'Nov',
-        'Dec',
-      ]
-    : const [
-        'Oca',
-        'Şub',
-        'Mar',
-        'Nis',
-        'May',
-        'Haz',
-        'Tem',
-        'Ağu',
-        'Eyl',
-        'Eki',
-        'Kas',
-        'Ara',
-      ];
-List<String> get monthLong => isEn
-    ? const [
-        'January', 'February', 'March', 'April', 'May', 'June', //
-        'July', 'August', 'September', 'October', 'November', 'December',
-      ]
-    : const [
-        'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', //
-        'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık',
-      ];
-List<String> get dayShort => isEn
-    ? const ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
-    : const ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
+List<String> get monthShort => switch (l10n.localeName) {
+  'tr' => const [
+    'Oca',
+    'Şub',
+    'Mar',
+    'Nis',
+    'May',
+    'Haz',
+    'Tem',
+    'Ağu',
+    'Eyl',
+    'Eki',
+    'Kas',
+    'Ara',
+  ],
+  _ => const [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ],
+};
+List<String> get monthLong => switch (l10n.localeName) {
+  'tr' => const [
+    'Ocak',
+    'Şubat',
+    'Mart',
+    'Nisan',
+    'Mayıs',
+    'Haziran',
+    'Temmuz',
+    'Ağustos',
+    'Eylül',
+    'Ekim',
+    'Kasım',
+    'Aralık',
+  ],
+  _ => const [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ],
+};
+List<String> get dayShort => switch (l10n.localeName) {
+  'tr' => const ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'],
+  _ => const ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
+};
 
 class PeriodStats {
   final Period period;
@@ -134,9 +157,9 @@ PeriodStats computePeriod(
       }
       final last = DateTime(end.year, end.month, end.day - 1);
       title = offset == 0
-          ? tx('Bu hafta', 'This week')
+          ? l10n.thisWeek
           : offset == -1
-          ? tx('Geçen hafta', 'Last week')
+          ? l10n.lastWeek
           : '${start.day} ${monthShort[start.month - 1]} – ${last.day} ${monthShort[last.month - 1]}'
                 '${last.year != today.year ? ' ${last.year}' : ''}';
     case Period.month:
@@ -148,7 +171,7 @@ PeriodStats computePeriod(
         labels.add('${i + 1}');
       }
       title = offset == 0
-          ? tx('Bu ay', 'This month')
+          ? l10n.thisMonth
           : '${monthLong[start.month - 1]}${start.year != today.year ? ' ${start.year}' : ''}';
     case Period.year:
       start = DateTime(today.year + offset, 1, 1);
@@ -157,7 +180,7 @@ PeriodStats computePeriod(
         bucketStarts.add(DateTime(start.year, i + 1, 1));
         labels.add(monthShort[i]);
       }
-      title = offset == 0 ? tx('Bu yıl', 'This year') : '${start.year}';
+      title = offset == 0 ? l10n.thisYear : '${start.year}';
     case Period.all:
       final firstYear = all.isEmpty
           ? today.year
@@ -168,7 +191,7 @@ PeriodStats computePeriod(
         bucketStarts.add(DateTime(y, 1, 1));
         labels.add('$y');
       }
-      title = tx('Tüm zamanlar', 'All time');
+      title = l10n.allTime;
   }
 
   final inRange =

@@ -40,9 +40,8 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Text(
                   'StrideFree',
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: Theme.of(context).textTheme.headlineMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(width: 8),
                 Container(
@@ -55,7 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    tx('TÜM ÖZELLİKLER ÜCRETSİZ', 'ALL FEATURES FREE'),
+                    l10n.allFeaturesFree,
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
@@ -87,9 +86,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           Center(
                             child: Text(
-                              isEn
-                                  ? '${(weekKm / settings.weeklyGoalKm * 100).clamp(0, 999).round()}%'
-                                  : '%${(weekKm / settings.weeklyGoalKm * 100).clamp(0, 999).round()}',
+                              l10n.percentValue(
+                                '${(weekKm / settings.weeklyGoalKm * 100).clamp(0, 999).round()}',
+                              ),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -104,7 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            tx('Bu hafta', 'This week'),
+                            l10n.thisWeek,
                             style: TextStyle(color: cs.onSurfaceVariant),
                           ),
                           Text(
@@ -123,10 +122,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                tx(
-                                  '${hist.streakDays} günlük seri',
-                                  '${hist.streakDays}-day streak',
-                                ),
+                                l10n.homeStreak(hist.streakDays),
                                 style: TextStyle(color: cs.onSurfaceVariant),
                               ),
                             ],
@@ -151,27 +147,24 @@ class _HomeScreenState extends State<HomeScreen> {
 
             // ------- Quick start -------
             Text(
-              tx('Hızlı başlat', 'Quick start'),
+              l10n.quickStart,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
             SegmentedButton<GoalType>(
               segments: [
-                ButtonSegment(
-                  value: GoalType.none,
-                  label: Text(tx('Serbest', 'Free')),
-                ),
+                ButtonSegment(value: GoalType.none, label: Text(l10n.free)),
                 ButtonSegment(
                   value: GoalType.time,
-                  label: Text(tx('Süre', 'Time')),
+                  label: Text(l10n.timeMetric),
                 ),
                 ButtonSegment(
                   value: GoalType.distance,
-                  label: Text(tx('Mesafe', 'Distance')),
+                  label: Text(l10n.distance),
                 ),
                 ButtonSegment(
                   value: GoalType.calories,
-                  label: Text(tx('Kalori', 'Calories')),
+                  label: Text(l10n.calories),
                 ),
               ],
               showSelectedIcon: false,
@@ -192,12 +185,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: FilledButton.icon(
                 icon: const Icon(Icons.play_arrow_rounded, size: 32),
                 label: Text(
-                  dev.connected
-                      ? tx('Başla', 'Start')
-                      : tx(
-                          'Önce koşu bandına bağlan',
-                          'Connect a treadmill first',
-                        ),
+                  dev.connected ? l10n.start : l10n.connectTreadmillFirst,
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
@@ -233,7 +221,7 @@ class _GoalSlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (min, max, div, unit) = switch (type) {
-      GoalType.time => (5.0, 120.0, 23, tx('dk', 'min')),
+      GoalType.time => (5.0, 120.0, 23, l10n.minutesUnit),
       GoalType.distance => (0.5, 42.0, 83, 'km'),
       GoalType.calories => (50.0, 1500.0, 29, 'kcal'),
       GoalType.none => (0.0, 1.0, 1, ''),
@@ -283,22 +271,14 @@ class _DeviceCard extends StatelessWidget {
                 color: t != null ? cs.onPrimary : cs.onSurfaceVariant,
               ),
             ),
-            title: Text(
-              t?.name ?? tx('Koşu bandı bağlı değil', 'No treadmill connected'),
-            ),
+            title: Text(t?.name ?? l10n.noTreadmillConnected),
             subtitle: Text(
               t == null
-                  ? tx(
-                      'FTMS ve FitShow modüllü bantlar desteklenir',
-                      'Treadmills with FTMS or FitShow modules are supported',
-                    )
-                  : tx(
-                      '${(dev.last.speedKmh ?? 0).toStringAsFixed(1)} km/s · '
-                          'maks ${t.maxSpeed.toStringAsFixed(0)} km/s'
-                          '${t.supportsIncline ? ' · eğim %${t.maxIncline.toStringAsFixed(0)}' : ''}',
-                      '${(dev.last.speedKmh ?? 0).toStringAsFixed(1)} km/h · '
-                          'max ${t.maxSpeed.toStringAsFixed(0)} km/h'
-                          '${t.supportsIncline ? ' · incline ${t.maxIncline.toStringAsFixed(0)}%' : ''}',
+                  ? l10n.supportedTreadmills
+                  : l10n.treadmillSummary(
+                      (dev.last.speedKmh ?? 0).toStringAsFixed(1),
+                      t.maxSpeed.toStringAsFixed(0),
+                      t.supportsIncline ? t.maxIncline.round() : 0,
                     ),
             ),
             trailing: dev.busy
@@ -310,7 +290,7 @@ class _DeviceCard extends StatelessWidget {
                 : t != null
                 ? TextButton(
                     onPressed: dev.disconnectTreadmill,
-                    child: Text(tx('Ayır', 'Disconnect')),
+                    child: Text(l10n.disconnect),
                   )
                 : null,
           ),
@@ -322,7 +302,7 @@ class _DeviceCard extends StatelessWidget {
                   Expanded(
                     child: FilledButton.tonalIcon(
                       icon: const Icon(Icons.bluetooth_searching),
-                      label: Text(tx('Bağlan', 'Connect')),
+                      label: Text(l10n.connect),
                       onPressed: () async {
                         final d = await showScanSheet(
                           context,
@@ -353,20 +333,14 @@ class _DeviceCard extends StatelessWidget {
               Icons.favorite,
               color: dev.hrm != null ? Colors.redAccent : cs.onSurfaceVariant,
             ),
-            title: Text(
-              dev.hrm?.name ??
-                  tx(
-                    'Nabız bandı (isteğe bağlı)',
-                    'Heart-rate strap (optional)',
-                  ),
-            ),
+            title: Text(dev.hrm?.name ?? l10n.heartRateStrapOptional),
             subtitle: dev.hrm != null
                 ? Text('${dev.strapHr ?? '--'} bpm')
                 : null,
             trailing: dev.hrm != null
                 ? TextButton(
                     onPressed: dev.disconnectHrm,
-                    child: Text(tx('Ayır', 'Disconnect')),
+                    child: Text(l10n.disconnect),
                   )
                 : TextButton(
                     onPressed: () async {
@@ -376,7 +350,7 @@ class _DeviceCard extends StatelessWidget {
                       );
                       if (d != null) await dev.connectHrm(d);
                     },
-                    child: Text(tx('Bağlan', 'Connect')),
+                    child: Text(l10n.connect),
                   ),
           ),
         ],

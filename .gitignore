@@ -44,6 +44,10 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Localization codegen (flutter gen-l10n) - regenerate locally, not committed.
+lib/l10n/app_localizations*.dart
+l10n_untranslated.json
+
 # Local tooling
 .claude/
 
