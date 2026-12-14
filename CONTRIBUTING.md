@@ -41,7 +41,7 @@ flutter test              # must pass
 - Write code comments, test names and commit messages in English.
 - Add or update a test when you change logic (parsers, stats, calories, steps…).
 - **User-visible text lives in `lib/l10n/app_<lang>.arb`**, not in the Dart code.
-  Add the English string first, then the Turkish one, and use it as
+  Add the English string first, then the Spanish and Turkish ones, and use it as
   `Text(l10n.start)`. See [Translations](#translations). Don't worry if your
   Turkish isn't perfect — leave a note in the PR.
 - Don't add analytics, ads, trackers, accounts or network calls. Workout data stays on the device — that's a core promise of the app.
@@ -54,7 +54,7 @@ flutter test              # must pass
 | `lib/devices.dart` | FTMS parser & driver, heart-rate strap, demo treadmill |
 | `lib/fitshow.dart` | FitShow protocol driver |
 | `lib/state.dart` | Settings, programs, history, workout engine |
-| `lib/l10n/*.arb` | Translations (English template, Turkish) |
+| `lib/l10n/*.arb` | Translations (English template, Spanish, Turkish) |
 | `lib/l10n.dart` | Locale accessor (`l10n`) and generated `AppLocalizations` |
 | `lib/screens/` | UI |
 | `test/` | Unit tests |
@@ -62,8 +62,8 @@ flutter test              # must pass
 
 ## Translations
 
-All UI text lives in `lib/l10n/app_<lang>.arb`: `app_en.arb` is the template and
-`app_tr.arb` is the translation. They are standard
+All UI text lives in `lib/l10n/app_<lang>.arb`: `app_en.arb` is the template, and
+`app_es.arb` and `app_tr.arb` are the translations. They are standard
 [Flutter ARB](https://docs.flutter.dev/ui/accessibility-and-internationalization/internationalization)
 files and can be edited directly or through Weblate.
 

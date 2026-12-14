@@ -78,4 +78,19 @@ void main() {
     expect(builtInPrograms.first.name, 'Brisk Walk');
     expect(const Goal(GoalType.time, 30).label, '30 min');
   });
+
+  test('Spanish period titles, labels and percent', () {
+    applyLocale(const Locale('es'));
+    addTearDown(() => applyLocale(const Locale('tr')));
+    final w = computePeriod(data, Period.week, 0, now: now);
+    expect(w.title, 'Esta semana');
+    expect(w.labels.first, 'Lu');
+    final y = computePeriod(data, Period.year, 0, now: now);
+    expect(y.labels.first, 'ene');
+    expect(builtInPrograms.first.name, 'Marcha rápida');
+    expect(const Goal(GoalType.time, 30).label, '30 min');
+    expect(l10n.percentValue('50'), '50%');
+    applyLocale(const Locale('tr'));
+    expect(l10n.percentValue('50'), '%50');
+  });
 }

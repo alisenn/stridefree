@@ -143,6 +143,7 @@ const _monthNames = {
   'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12,
   'oca': 1, 'şub': 2, 'nis': 4, 'haz': 6, 'tem': 7, 'ağu': 8, //
   'eyl': 9, 'eki': 10, 'kas': 11, 'ara': 12,
+  'ene': 1, 'abr': 4, 'ago': 8, 'dic': 12, // Spanish abbreviations
 };
 
 /// ISO, "2023-11-05 07:45:12", "05.11.2023 07:45", "Nov 5, 2023, 7:45:12 AM"
@@ -209,25 +210,51 @@ ImportResult parseCsv(String text) {
     'activity date',
     'date',
     'tarih',
+    'fecha',
     'start time',
     'start',
     'başlangıç',
+    'inicio',
   ]);
-  final cType = col(['activity type', 'type', 'tür', 'sport']);
-  final cName = col(['activity name', 'name', 'ad', 'title']);
+  final cType = col(['activity type', 'type', 'tür', 'sport', 'tipo']);
+  final cName = col(['activity name', 'name', 'ad', 'title', 'nombre']);
   final cTime = col([
     'elapsed time',
     'moving time',
     'duration',
     'süre',
+    'tiempo',
+    'duración',
+    'duracion',
     'time',
   ]);
-  final distCols = cols(['distance', 'mesafe', 'distance (km)', 'km']);
-  final cKcal = col(['calories', 'kalori', 'kcal']);
-  final cAvgHr = col(['average heart rate', 'avg hr', 'ortalama nabız']);
-  final cMaxHr = col(['max heart rate', 'max hr', 'maks nabız']);
-  final cMaxSpeed = col(['max speed']);
-  final cElev = col(['elevation gain', 'tırmanış']);
+  final distCols = cols([
+    'distance',
+    'mesafe',
+    'distancia',
+    'distance (km)',
+    'distancia (km)',
+    'km',
+  ]);
+  final cKcal = col(['calories', 'kalori', 'calorías', 'calorias', 'kcal']);
+  final cAvgHr = col([
+    'average heart rate',
+    'avg hr',
+    'ortalama nabız',
+    'pulso medio',
+    'fc media',
+  ]);
+  final cMaxHr = col([
+    'max heart rate',
+    'max hr',
+    'maks nabız',
+    'pulso máximo',
+    'pulso maximo',
+    'fc máxima',
+    'fc maxima',
+  ]);
+  final cMaxSpeed = col(['max speed', 'velocidad máxima', 'velocidad maxima']);
+  final cElev = col(['elevation gain', 'tırmanış', 'desnivel']);
 
   if (cDate == null || cTime == null) {
     throw FormatException(l10n.csvHeadersError);
