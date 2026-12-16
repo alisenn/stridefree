@@ -112,6 +112,33 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       );
     }
 
+    if (wc.state == RunState.starting) {
+      return Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(wc.title, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 24),
+              const CircularProgressIndicator(),
+              const SizedBox(height: 24),
+              Text(
+                l10n.starting,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 40,
+                  fontWeight: FontWeight.w900,
+                  color: cs.primary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextButton(onPressed: wc.finish, child: Text(l10n.cancel)),
+            ],
+          ),
+        ),
+      );
+    }
+
     final hr = wc.hr;
     final zone = settings.hrZone(hr);
     final paused = wc.state == RunState.paused;

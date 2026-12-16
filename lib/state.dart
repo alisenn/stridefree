@@ -419,7 +419,7 @@ class DeviceManager extends ChangeNotifier {
 }
 
 // ---------------------------------------------------------------------------
-enum RunState { idle, countdown, running, paused }
+enum RunState { idle, countdown, starting, running, paused }
 
 const _kActiveWorkout = 'activeWorkout';
 
@@ -468,11 +468,6 @@ class WorkoutController extends ChangeNotifier {
   // many FTMS treadmills ignore speed commands sent during the post-Start countdown.
   DateTime? _kickUntil;
   DateTime? _lastKick;
-
-  /// Moment of Start/Resume. For the first 6 s, speed/incline are resent even if
-  /// the treadmill reports the target: some echo the target before the countdown ends
-  /// but only bring the motor to it a few seconds later.
-  DateTime? _kickFrom;
 
   Timer? _timer;
   StreamSubscription? _dataSub;
@@ -562,9 +557,10 @@ class WorkoutController extends ChangeNotifier {
     _reset();
     WakelockPlus.enable().catchError((_) {});
     if (settings.appCountdown == false) {
-      // The treadmill does its own countdown: the app starts without waiting.
+      // The treadmill does its own countdown: skip the app's countdown and let
+      // the start flow show the starting screen while the belt starts.
       countdown = 0;
-      // Open the screen without waiting for the treadmill's command responses.
+      // Open the screen immediately; the belt's real start is awaited inside.
       unawaited(_startRunning());
       return;
     }
@@ -611,7 +607,6 @@ class WorkoutController extends ChangeNotifier {
     pausedByDisconnect = false;
     beltNotMoving = false;
     _kickUntil = null;
-    _kickFrom = null;
   }
 
   Future<void> _startRunning() async {
@@ -620,23 +615,61 @@ class WorkoutController extends ChangeNotifier {
       finish();
       return;
     }
-    _startTime = DateTime.now();
-    _runningSince = _startTime;
-    _lastTick = _startTime;
-    state = RunState.running;
     dev.keepAlive = true;
-    WorkoutBackground.start(title, l10n.workoutStarted);
-    _armKick(force: true);
-    await t.start();
+
+    // A treadmill with a native countdown reports its own real start. Keep the
+    // app clock stopped and hold the target speed/incline until then. Treadmills
+    // without a reliable start signal keep the previous immediate-start behavior.
+    if (!t.supportsStartDetection) {
+      _startTime = DateTime.now();
+      _runningSince = _startTime;
+      _lastTick = _startTime;
+      state = RunState.running;
+      WorkoutBackground.start(title, l10n.workoutStarted);
+      await t.start();
+      await _applyInitialTarget(t);
+      _armKick();
+      _dataSub = dev.data.listen(_onData);
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+      notifyListeners();
+      return;
+    }
+
+    state = RunState.starting;
+    countdown = 0;
+    notifyListeners();
+    WorkoutBackground.start(title, l10n.starting);
+    try {
+      await t.start();
+      if (state != RunState.starting) return;
+      await t.waitForStart();
+      if (state != RunState.starting) return;
+    } catch (_) {
+      if (state == RunState.starting) finish();
+      return;
+    }
+
+    final now = DateTime.now();
+    _startTime = now;
+    _runningSince = now;
+    _lastTick = now;
+    state = RunState.running;
+    await _applyInitialTarget(t);
+    if (state != RunState.running) return;
+    _armKick();
+    _dataSub = dev.data.listen(_onData);
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    WorkoutBackground.update(title, l10n.workoutStarted);
+    notifyListeners();
+  }
+
+  Future<void> _applyInitialTarget(Treadmill t) async {
     if (program != null) {
       _applySegment(0);
     } else {
       targetSpeed = 3.0;
       await t.setSpeed(targetSpeed);
     }
-    _dataSub = dev.data.listen(_onData);
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
-    notifyListeners();
   }
 
   void _onData(TreadmillData d) {
@@ -841,9 +874,8 @@ class WorkoutController extends ChangeNotifier {
     setIncline(s.incline);
   }
 
-  void _armKick({DateTime? at, bool force = false}) {
+  void _armKick({DateTime? at}) {
     final now = at ?? DateTime.now();
-    _kickFrom = force ? now : null;
     _kickUntil = now.add(const Duration(seconds: 20));
     _lastKick = now;
     beltNotMoving = false;
@@ -851,8 +883,7 @@ class WorkoutController extends ChangeNotifier {
 
   /// For tests: open the speed/incline resend window at [at] and step it.
   @visibleForTesting
-  void debugArmKick(DateTime at, {bool force = true}) =>
-      _armKick(at: at, force: force);
+  void debugArmKick(DateTime at) => _armKick(at: at);
   @visibleForTesting
   void debugKick(DateTime now) => _kickIfStalled(now);
 
@@ -867,24 +898,21 @@ class WorkoutController extends ChangeNotifier {
     final until = _kickUntil;
     if (until == null || t == null || targetSpeed <= 0) return;
 
-    // First 6 s: resend the command even if the treadmill echoes the target.
-    final forcing =
-        _kickFrom != null && now.difference(_kickFrom!).inSeconds <= 6;
     final reportedIncline = dev.last.inclinePct;
     final speedOk = (speed - targetSpeed).abs() <= 0.3;
     final inclineOk =
         !t.supportsIncline ||
         reportedIncline == null ||
         (reportedIncline - targetIncline).abs() <= 0.5;
-    if (speedOk && inclineOk && !forcing) {
+    if (speedOk && inclineOk) {
       _kickUntil = null;
       return;
     }
     if (now.isBefore(until)) {
       if (t.controllable && now.difference(_lastKick ?? now).inSeconds >= 3) {
         _lastKick = now;
-        if (!speedOk || forcing) t.setSpeed(targetSpeed);
-        if (!inclineOk || forcing) t.setIncline(targetIncline);
+        if (!speedOk) t.setSpeed(targetSpeed);
+        if (!inclineOk) t.setIncline(targetIncline);
       }
     } else {
       if (speed < 0.5) beltNotMoving = true;
@@ -932,7 +960,7 @@ class WorkoutController extends ChangeNotifier {
       pausedByDisconnect = false;
       state = RunState.running;
       _resumeClock();
-      _armKick(force: true);
+      _armKick();
       notifyListeners();
       await t.start();
       await t.setSpeed(targetSpeed);

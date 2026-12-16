@@ -512,6 +512,7 @@
   "week": "Week",
   "weeklyGoal": "Weekly goal",
   "weight": "Weight",
+  "starting": "Starting…",
   "workoutStarted": "Workout started",
   "workouts": "Workouts",
   "workoutsCount": "{count} workouts",
