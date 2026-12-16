@@ -189,7 +189,7 @@ Your FitShow module reports miles. Turn on **Profile → Treadmill speed in mile
 <details>
 <summary><b>Which languages does the app support?</b></summary>
 
-English and Turkish. The app follows your phone's language; you can switch it any time in **Profile → Language**. Translations live in `lib/l10n/*.arb` and are ready for [Weblate](https://weblate.org/) — see [CONTRIBUTING](CONTRIBUTING.md#translations). Want your language? Translations are welcome!
+English, Turkish and Spanish. The app follows your phone's language; you can switch it any time in **Profile → Language**. Translations live in `lib/l10n/*.arb` and are ready for [Weblate](https://weblate.org/) — see [CONTRIBUTING](CONTRIBUTING.md#translations). Want your language? Translations are welcome!
 </details>
 
 ## 🗺 Roadmap
@@ -197,7 +197,7 @@ English and Turkish. The app follows your phone's language; you can switch it an
 - [x] FTMS & FitShow control, programs, goals, history
 - [x] Heart-rate straps, ACSM calories, manual incline
 - [x] Strava / Apple Health / TCX / GPX / CSV import, TCX export
-- [x] English & Turkish UI
+- [x] English, Turkish & Spanish UI
 - [x] Weblate-ready translations (ARB)
 - [ ] More languages
 - [ ] Heart-rate–based calories and active vs. total calories

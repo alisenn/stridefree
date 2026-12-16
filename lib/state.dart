@@ -37,7 +37,7 @@ class SettingsStore extends ChangeNotifier {
   bool fitshowMiles = prefs.getBool('fsMiles') ?? false;
   bool preferFitShow = prefs.getBool('fsPrefer') ?? false;
 
-  /// UI language: 'system', 'tr' or 'en'.
+  /// UI language: 'system', 'tr', 'en' or 'es'.
   String language = prefs.getString('lang') ?? 'system';
 
   /// Language for MaterialApp; null follows the phone's language.
@@ -48,6 +48,7 @@ class SettingsStore extends ChangeNotifier {
     applyLocale(switch (language) {
       'tr' => const Locale('tr'),
       'en' => const Locale('en'),
+      'es' => const Locale('es'),
       _ => resolvedSystemLocale(),
     });
   }

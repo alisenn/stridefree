@@ -152,6 +152,7 @@
   "paused": "DURAKLATILDI",
   "periodDelta": "{arrow} %{percent} · {comparison} göre",
   "periodSummary": "{title} · {count} antrenman",
+  "phoneLanguage": "Telefonun dili",
   "preferFitShowProtocol": "FitShow protokolünü tercih et",
   "previousMonth": "önceki aya",
   "previousWeek": "önceki haftaya",

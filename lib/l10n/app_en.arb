@@ -312,6 +312,7 @@
       }
     }
   },
+  "phoneLanguage": "Phone language",
   "preferFitShowProtocol": "Prefer FitShow protocol",
   "previousMonth": "the previous month",
   "previousWeek": "the previous week",

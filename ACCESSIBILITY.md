@@ -8,7 +8,7 @@ StrideFree should be usable by everyone who uses a treadmill — including peopl
 - **System text size.** The app follows your phone's font size; metric tiles shrink their contents instead of cutting text off.
 - **Big touch targets.** Speed and incline controls use large +/– buttons and one-tap presets, so you don't need precise taps while moving.
 - **Not color-only.** Heart-rate zones are shown with a colour *and* the zone name (e.g. "HR · Warm-up").
-- **Two languages.** English and Turkish, following the phone's language.
+- **Three languages.** English, Turkish and Spanish, following the phone's language. The picker lists every language by its own name so you can find yours even if the app opens in another one.
 - **Platform widgets.** The app uses standard Material components, which come with basic screen-reader labels on Android (TalkBack), iOS (VoiceOver) and the web.
 
 ## Known limitations
@@ -29,3 +29,5 @@ If something in StrideFree is hard or impossible for you to use, please [open an
 ---
 
 **Türkçe:** StrideFree'yi kullanmanızı zorlaştıran bir durum varsa (ekran okuyucu, büyük yazı, renk ayrımı vb.) lütfen [issue açın](https://github.com/alisenn/stridefree/issues/new?labels=accessibility&title=Accessibility%3A%20) ya da **canykimy@gmail.com** adresine yazın. Erişilebilirlik sorunları hata olarak ele alınır.
+
+**Español:** Si algo en StrideFree te resulta difícil o imposible de usar (lector de pantalla, texto grande, distinción por color, etc.), [abre una incidencia](https://github.com/alisenn/stridefree/issues/new?labels=accessibility&title=Accessibility%3A%20) o escribe a **canykimy@gmail.com**. Los problemas de accesibilidad se tratan como errores.
