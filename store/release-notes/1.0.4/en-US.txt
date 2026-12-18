@@ -1,0 +1,4 @@
+• Spanish language (thanks to a community contributor)
+• Treadmills with their own start countdown: the timer, distance and program now start when the belt actually starts moving
+• Optional Bluetooth diagnostic log (Profile > Diagnostics) to help troubleshoot treadmill connections. Off by default, stays on your phone
+• Tidier labels in History and Profile, language picker as a dialog

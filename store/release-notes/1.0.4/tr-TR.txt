@@ -1,0 +1,4 @@
+• İspanyolca dil desteği (bir topluluk katkısıyla)
+• Kendi geri sayımını yapan bantlarda süre, mesafe ve program artık bant gerçekten dönmeye başlayınca başlıyor
+• Bant bağlantı sorunlarını çözmek için isteğe bağlı Bluetooth tanı kaydı (Profil > Tanılama). Varsayılan olarak kapalı, telefonunuzda kalır
+• Geçmiş ve Profil ekranlarında daha düzenli etiketler, dil seçimi artık bir pencerede

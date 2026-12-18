@@ -1,0 +1,4 @@
+• Ahora en español (gracias a un colaborador de la comunidad)
+• Cintas con su propia cuenta atrás: el tiempo, la distancia y el programa empiezan cuando la cinta empieza a moverse de verdad
+• Registro de diagnóstico Bluetooth opcional (Perfil > Diagnóstico) para resolver problemas de conexión. Desactivado por defecto y se queda en tu teléfono
+• Etiquetas más ordenadas en Historial y Perfil, selector de idioma en un diálogo
