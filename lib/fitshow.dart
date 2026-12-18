@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import 'devices.dart';
+import 'diagnostics.dart';
 import 'l10n.dart';
 import 'models.dart';
 
@@ -174,6 +175,10 @@ class FitShowTreadmill extends Treadmill {
   }
 
   Future<void> _setup({required int age, required double weightKg}) async {
+    DiagnosticsLog.instance.event(
+      'FITSHOW',
+      'Setup name="$name" id=${device.remoteId}',
+    );
     maxSpeed = 12; // safe default until the treadmill reports it
     minSpeed = 1;
     maxIncline = 0;
@@ -181,12 +186,19 @@ class FitShowTreadmill extends Treadmill {
 
     _subs.add(
       device.connectionState.listen((s) {
+        DiagnosticsLog.instance.event('FITSHOW', 'Connection state: $s');
         _conn.add(s == BluetoothConnectionState.connected);
         if (s == BluetoothConnectionState.disconnected) _pump?.cancel();
       }),
     );
     _subs.add(_rx.onValueReceived.listen(_onPacket));
-    await _rx.setNotifyValue(true);
+    try {
+      await _rx.setNotifyValue(true);
+      DiagnosticsLog.instance.event('FITSHOW', 'Notifications on');
+    } catch (e) {
+      DiagnosticsLog.instance.event('FITSHOW', 'Notification setup failed: $e');
+      rethrow;
+    }
 
     final now = DateTime.now();
     _send([
@@ -228,11 +240,13 @@ class FitShowTreadmill extends Treadmill {
     _writing = true;
     try {
       final frame = fsFrame(next);
+      DiagnosticsLog.instance.event('FITSHOW', 'TX ${hexBytes(frame)}');
       await _tx.write(
         frame,
         withoutResponse: _tx.properties.writeWithoutResponse,
       );
     } catch (e) {
+      DiagnosticsLog.instance.event('FITSHOW', 'TX error: $e');
       debugPrint('FitShow yazma hatası: $e');
     }
     _writing = false;
@@ -251,23 +265,41 @@ class FitShowTreadmill extends Treadmill {
   }
 
   void _onPacket(List<int> raw) {
+    DiagnosticsLog.instance.event('FITSHOW', 'RX ${hexBytes(raw)}');
     final p = fsUnframe(raw);
-    if (p == null || p.length < 2) return;
+    if (p == null || p.length < 2) {
+      DiagnosticsLog.instance.event('FITSHOW', 'Invalid frame');
+      return;
+    }
     if (p[0] == fsInfo) {
       if (p[1] == fsInfoSpeed && p.length >= 4) {
         maxSpeed = p[2] / 10 * speedFactor;
         minSpeed = (p[3] / 10 * speedFactor).clamp(0.5, maxSpeed);
+        DiagnosticsLog.instance.event(
+          'FITSHOW',
+          'Speed range min=$minSpeed max=$maxSpeed',
+        );
       } else if (p[1] == fsInfoIncline && p.length >= 4) {
         final mx = p[2] >= 128 ? p[2] - 256 : p[2];
         final mn = p[3] >= 128 ? p[3] - 256 : p[3];
         maxIncline = mx.toDouble();
         minIncline = mn.toDouble();
         supportsIncline = mx > 0;
+        DiagnosticsLog.instance.event(
+          'FITSHOW',
+          'Incline range min=$minIncline max=$maxIncline',
+        );
       }
       return;
     }
     final st = parseFitShowStatus(p, speedFactor: speedFactor);
     if (st == null) return;
+    DiagnosticsLog.instance.event(
+      'FITSHOW',
+      'Status state=${st.state} speed=${st.speedKmh} '
+          'incline=${st.incline} elapsed=${st.elapsedS} kcal=${st.kcal} '
+          'steps=${st.steps} hr=${st.heartRate} countdown=${st.countdown}',
+    );
     state = st.state;
     if (state == fsStateRunning && _waitingForStart) {
       _waitingForStart = false;
@@ -299,6 +331,7 @@ class FitShowTreadmill extends Treadmill {
 
   @override
   Future<void> start() async {
+    DiagnosticsLog.instance.event('FITSHOW', 'Start requested');
     if (state == fsStateRunning) return;
     _waitingForStart = true;
     _startCompleter = Completer<void>();
@@ -307,12 +340,14 @@ class FitShowTreadmill extends Treadmill {
 
   @override
   Future<void> pause() async {
+    DiagnosticsLog.instance.event('FITSHOW', 'Pause requested');
     _pendingTarget = false;
     _send([fsControl, fsCtrlPause]);
   }
 
   @override
   Future<void> stop() async {
+    DiagnosticsLog.instance.event('FITSHOW', 'Stop requested');
     _pendingTarget = false;
     _send([fsControl, fsCtrlStop]);
   }
@@ -320,6 +355,10 @@ class FitShowTreadmill extends Treadmill {
   @override
   Future<void> setSpeed(double kmh) async {
     _targetSpeed = kmh.clamp(minSpeed, maxSpeed);
+    DiagnosticsLog.instance.event(
+      'FITSHOW',
+      'Target speed requested: $_targetSpeed km/h',
+    );
     if (state == fsStateRunning) {
       _sendTarget();
     } else {
@@ -331,6 +370,10 @@ class FitShowTreadmill extends Treadmill {
   Future<void> setIncline(double pct) async {
     if (!supportsIncline) return;
     _targetIncline = pct.clamp(minIncline, maxIncline);
+    DiagnosticsLog.instance.event(
+      'FITSHOW',
+      'Target incline requested: $_targetIncline%',
+    );
     if (state == fsStateRunning) {
       _sendTarget();
     } else {
@@ -340,6 +383,7 @@ class FitShowTreadmill extends Treadmill {
 
   @override
   Future<void> disconnect() async {
+    DiagnosticsLog.instance.event('FITSHOW', 'Disconnect: $name');
     _pump?.cancel();
     for (final s in _subs) {
       await s.cancel();

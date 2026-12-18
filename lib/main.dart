@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'diagnostics.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'screens/history.dart';
@@ -15,6 +16,12 @@ Future<void> main() async {
   prefs = await SharedPreferences.getInstance();
 
   final settings = SettingsStore()..applyLanguage();
+  DiagnosticsLog.instance.onLimitReached = () {
+    if (settings.diagnosticsLogEnabled) {
+      settings.setDiagnosticsLog(false);
+    }
+  };
+  await DiagnosticsLog.instance.init(enabled: settings.diagnosticsLogEnabled);
   final history = HistoryStore();
   final devices = DeviceManager();
   final workout = WorkoutController(devices, settings, history);
@@ -42,10 +49,36 @@ class StrideFreeApp extends StatefulWidget {
 
 class _StrideFreeAppState extends State<StrideFreeApp>
     with WidgetsBindingObserver {
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showActiveLogNotice());
+  }
+
+  /// The diagnostic log persists across launches; make sure the user knows it
+  /// is still running when the app comes back.
+  void _showActiveLogNotice() {
+    if (!mounted) return;
+    final settings = context.read<SettingsStore>();
+    if (!settings.diagnosticsLogEnabled) return;
+    final messenger = _messengerKey.currentState;
+    if (messenger == null) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.diagnosticLogActive),
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(
+          label: l10n.diagnosticLogStop,
+          onPressed: () {
+            settings.setDiagnosticsLog(false);
+            DiagnosticsLog.instance.stop();
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -78,6 +111,7 @@ class _StrideFreeAppState extends State<StrideFreeApp>
     );
     return MaterialApp(
       key: ValueKey(lang),
+      scaffoldMessengerKey: _messengerKey,
       title: 'StrideFree',
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,

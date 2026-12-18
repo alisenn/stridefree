@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'background.dart';
+import 'diagnostics.dart';
 import 'devices.dart';
 import 'l10n.dart';
 import 'models.dart';
@@ -36,6 +37,15 @@ class SettingsStore extends ChangeNotifier {
   double weeklyGoalKm = prefs.getDouble('weeklyGoal') ?? 20;
   bool fitshowMiles = prefs.getBool('fsMiles') ?? false;
   bool preferFitShow = prefs.getBool('fsPrefer') ?? false;
+
+  /// Diagnostic logging of Bluetooth connections. Off unless the user enables
+  /// it in Profile > Diagnostics. The log file itself is optional.
+  bool diagnosticsLogEnabled = prefs.getBool('diagLog') ?? false;
+
+  void setDiagnosticsLog(bool v) {
+    prefs.setBool('diagLog', diagnosticsLogEnabled = v);
+    notifyListeners();
+  }
 
   /// UI language: 'system', 'tr', 'en' or 'es'.
   String language = prefs.getString('lang') ?? 'system';
@@ -312,17 +322,28 @@ class DeviceManager extends ChangeNotifier {
   bool get connected => treadmill != null;
   int? get heartRate => strapHr ?? last.heartRate;
 
-  Future<void> connectDemo() => _attach(() async => SimulatedTreadmill());
+  Future<void> connectDemo() => _attach(() async {
+    DiagnosticsLog.instance.event('BLE', 'Demo mode: simulated treadmill');
+    return SimulatedTreadmill();
+  });
 
-  Future<void> connectTreadmill(BluetoothDevice d, SettingsStore s) => _attach(
-    () => connectAnyTreadmill(
-      d,
-      age: s.age,
-      weightKg: s.weightKg,
-      fitshowMiles: s.fitshowMiles,
-      preferFitShow: s.preferFitShow,
-    ),
-  );
+  Future<void> connectTreadmill(BluetoothDevice d, SettingsStore s) {
+    DiagnosticsLog.instance.event(
+      'BLE',
+      'Connect treadmill name="${d.platformName}" adv="${d.advName}" '
+          'id=${d.remoteId}; preferFitShow=${s.preferFitShow} '
+          'fitshowMiles=${s.fitshowMiles} appCountdown=${s.appCountdown}',
+    );
+    return _attach(
+      () => connectAnyTreadmill(
+        d,
+        age: s.age,
+        weightKg: s.weightKg,
+        fitshowMiles: s.fitshowMiles,
+        preferFitShow: s.preferFitShow,
+      ),
+    );
+  }
 
   Future<bool> _attach(Future<Treadmill> Function() make) async {
     busy = true;
@@ -334,12 +355,17 @@ class DeviceManager extends ChangeNotifier {
       final t = await make();
       treadmill = t;
       _lastMake = t.isDemo ? null : make;
+      DiagnosticsLog.instance.event('BLE', 'Treadmill connected: ${t.name}');
       _dataSub = t.data.listen((d) {
         last = d;
         _dataCtrl.add(d);
         notifyListeners();
       });
       _connSub = t.connection.listen((connected) {
+        DiagnosticsLog.instance.event(
+          'BLE',
+          'Treadmill connection changed: connected=$connected',
+        );
         if (!connected && treadmill == t) {
           _clearTreadmill();
           if (keepAlive && _lastMake != null) {
@@ -352,6 +378,7 @@ class DeviceManager extends ChangeNotifier {
       });
       ok = true;
     } catch (e) {
+      DiagnosticsLog.instance.event('BLE', 'Treadmill connection failed: $e');
       error = e.toString().replaceFirst('Exception: ', '');
     }
     busy = false;
@@ -364,6 +391,10 @@ class DeviceManager extends ChangeNotifier {
     if (reconnecting) return;
     reconnecting = true;
     error = l10n.connectionLostReconnecting;
+    DiagnosticsLog.instance.event(
+      'BLE',
+      'Reconnect loop started (treadmill disconnected during workout)',
+    );
     notifyListeners();
     final make = _lastMake!;
     for (var i = 0; i < 24 && keepAlive && treadmill == null; i++) {
@@ -372,6 +403,10 @@ class DeviceManager extends ChangeNotifier {
       if (await _attach(make)) break;
     }
     reconnecting = false;
+    DiagnosticsLog.instance.event(
+      'BLE',
+      'Reconnect loop finished: ${treadmill == null ? 'failed' : 'connected'}',
+    );
     error = treadmill == null ? l10n.couldNotReconnectTreadmill : null;
     notifyListeners();
   }
@@ -386,6 +421,10 @@ class DeviceManager extends ChangeNotifier {
 
   Future<void> disconnectTreadmill() async {
     final t = treadmill;
+    DiagnosticsLog.instance.event(
+      'BLE',
+      'Disconnect treadmill requested: ${t?.name ?? '(none)'}',
+    );
     _clearTreadmill();
     await t?.disconnect();
   }
@@ -393,16 +432,29 @@ class DeviceManager extends ChangeNotifier {
   Future<void> connectHrm(BluetoothDevice d) async {
     busy = true;
     error = null;
+    DiagnosticsLog.instance.event(
+      'BLE',
+      'Connect heart-rate monitor name="${d.platformName}" '
+          'adv="${d.advName}" id=${d.remoteId}',
+    );
     notifyListeners();
     try {
       await disconnectHrm();
       final m = await HeartRateMonitor.connect(d);
       hrm = m;
+      DiagnosticsLog.instance.event(
+        'BLE',
+        'Heart-rate monitor connected: ${m.name}',
+      );
       _hrSub = m.heartRate.listen((v) {
         strapHr = v > 0 ? v : null;
         notifyListeners();
       });
     } catch (e) {
+      DiagnosticsLog.instance.event(
+        'BLE',
+        'Heart-rate monitor connection failed: $e',
+      );
       error = e.toString().replaceFirst('Exception: ', '');
     }
     busy = false;
@@ -410,6 +462,12 @@ class DeviceManager extends ChangeNotifier {
   }
 
   Future<void> disconnectHrm() async {
+    if (hrm != null) {
+      DiagnosticsLog.instance.event(
+        'BLE',
+        'Disconnect heart-rate monitor: ${hrm!.name}',
+      );
+    }
     await _hrSub?.cancel();
     await hrm?.disconnect();
     hrm = null;

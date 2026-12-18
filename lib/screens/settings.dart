@@ -1,7 +1,9 @@
 // Profile and settings.
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../diagnostics.dart';
 import '../l10n.dart';
 import '../state.dart';
 import '../widgets.dart';
@@ -182,6 +184,7 @@ class SettingsScreen extends StatelessWidget {
               onChanged: (v) => s.setFitShow(prefer: v),
             ),
           ]),
+          if (!kIsWeb) _Section(l10n.diagnostics, const [_DiagnosticsCard()]),
           _Section(l10n.about, [
             Text(
               l10n.aboutDescription,
@@ -190,6 +193,171 @@ class SettingsScreen extends StatelessWidget {
           ]),
         ],
       ),
+    );
+  }
+}
+
+class _DiagnosticsCard extends StatefulWidget {
+  const _DiagnosticsCard();
+
+  @override
+  State<_DiagnosticsCard> createState() => _DiagnosticsCardState();
+}
+
+class _DiagnosticsCardState extends State<_DiagnosticsCard> {
+  bool _hasFile = false;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshFile();
+  }
+
+  Future<void> _refreshFile() async {
+    final has = await DiagnosticsLog.instance.hasLogFile();
+    if (!mounted) return;
+    setState(() => _hasFile = has);
+  }
+
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _toggle(bool enable, SettingsStore s) async {
+    if (enable) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          scrollable: true,
+          icon: const Icon(Icons.bug_report_outlined),
+          title: Text(l10n.enableDiagnosticLogTitle),
+          content: Text(l10n.enableDiagnosticLogMessage),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(l10n.enable),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      setState(() => _busy = true);
+      final ok = await DiagnosticsLog.instance.startNewSession();
+      if (!mounted) return;
+      if (ok) s.setDiagnosticsLog(true);
+      setState(() => _busy = false);
+      _snack(ok ? l10n.diagnosticLogEnabled : l10n.diagnosticLogStartError);
+      await _refreshFile();
+    } else {
+      setState(() => _busy = true);
+      await DiagnosticsLog.instance.stop();
+      if (!mounted) return;
+      s.setDiagnosticsLog(false);
+      setState(() => _busy = false);
+      _snack(l10n.diagnosticLogDisabled);
+      await _refreshFile();
+    }
+  }
+
+  Future<void> _export() async {
+    setState(() => _busy = true);
+    final text = await DiagnosticsLog.instance.readLogText();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (text == null || text.isEmpty) {
+      _snack(l10n.diagnosticLogNoFile);
+      return;
+    }
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final stamp =
+        '${now.year}${two(now.month)}${two(now.day)}_'
+        '${two(now.hour)}${two(now.minute)}${two(now.second)}';
+    await saveTextFile(
+      context,
+      'stridefree_diagnostics_$stamp.txt',
+      text,
+      'text/plain',
+    );
+  }
+
+  Future<void> _delete(SettingsStore s) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.delete_outline),
+        title: Text(l10n.diagnosticLogDeleteTitle),
+        content: Text(l10n.diagnosticLogDeleteMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(l10n.diagnosticLogDeleteConfirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    if (s.diagnosticsLogEnabled) {
+      await DiagnosticsLog.instance.stop();
+      if (!mounted) return;
+      s.setDiagnosticsLog(false);
+    }
+    final ok = await DiagnosticsLog.instance.deleteLog();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _snack(
+      ok ? l10n.diagnosticLogDeleteSuccess : l10n.diagnosticLogDeleteError,
+    );
+    await _refreshFile();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<SettingsStore>();
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.bug_report_outlined),
+          title: Text(l10n.diagnosticLog),
+          subtitle: Text(l10n.diagnosticLogHelp),
+          value: s.diagnosticsLogEnabled,
+          onChanged: _busy ? null : (v) => _toggle(v, s),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          l10n.diagnosticLogNote,
+          style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+        ),
+        if (_hasFile) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _export,
+            icon: const Icon(Icons.file_download_outlined),
+            label: Text(l10n.diagnosticLogExport),
+          ),
+          TextButton.icon(
+            onPressed: _busy ? null : () => _delete(s),
+            icon: const Icon(Icons.delete_outline),
+            label: Text(l10n.diagnosticLogDelete),
+          ),
+        ],
+      ],
     );
   }
 }

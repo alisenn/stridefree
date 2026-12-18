@@ -14,7 +14,7 @@ void main() {
     (tester) async {
       // Narrow phone width + long surface: all settings sections are built, so
       // Spanish text overflow is checked too.
-      tester.view.physicalSize = const Size(360, 3200);
+      tester.view.physicalSize = const Size(360, 3600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -49,6 +49,8 @@ void main() {
       expect(l10n.localeName, 'es');
       expect(find.text('Idioma'), findsOneWidget); // section header only
       expect(find.text('Español'), findsOneWidget);
+      expect(find.text('Diagnóstico'), findsOneWidget);
+      expect(find.text('Registro de diagnóstico'), findsOneWidget);
       expect(find.text('Acerca de'), findsOneWidget);
     },
   );
