@@ -59,10 +59,13 @@ class MetricTile extends StatelessWidget {
               Icon(icon, size: 14, color: color ?? cs.onSurfaceVariant),
               const SizedBox(width: 4),
               Flexible(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    label,
+                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                  ),
                 ),
               ),
             ],

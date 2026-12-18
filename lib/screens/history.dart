@@ -143,10 +143,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   const SizedBox(height: 8),
                   Center(
                     child: Wrap(
-                      spacing: 6,
+                      alignment: WrapAlignment.center,
+                      spacing: 2,
+                      runSpacing: 4,
                       children: [
                         for (final m in Metric.values)
                           ChoiceChip(
+                            labelPadding: const EdgeInsets.symmetric(
+                              horizontal: 3,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 3,
+                              vertical: 8,
+                            ),
                             label: Text(switch (m) {
                               Metric.distance => l10n.distance,
                               Metric.time => l10n.timeMetric,

@@ -98,7 +98,7 @@ class SettingsScreen extends StatelessWidget {
                 selected: {s.speedStep},
                 onSelectionChanged: (v) => s.update(step: v.first),
               ),
-              // The three-part button does not fit next to the label on narrow phones.
+              // The three-part button stacks automatically when it doesn't fit.
               stacked: true,
             ),
             SwitchListTile(
@@ -216,15 +216,13 @@ class _LanguageTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final currentName = current == 'system'
+        ? '${_langName('system')} · ${_langName(l10n.localeName)}'
+        : _langName(current);
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.translate),
-      title: Text(l10n.language),
-      subtitle: Text(
-        current == 'system'
-            ? '${_langName('system')} · ${_langName(l10n.localeName)}'
-            : _langName(current),
-      ),
+      title: Text(currentName),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => _pick(context),
     );
@@ -307,22 +305,16 @@ class _Row extends StatelessWidget {
         ),
       );
     }
-    // On narrow screens the label goes above the control; on wide screens they
-    // stay side by side.
+    // Let the child move to the next run only when it does not fit next to the
+    // label, instead of deciding from a fixed screen-width threshold.
     return Padding(
       padding: padding,
-      child: LayoutBuilder(
-        builder: (context, c) => c.maxWidth < 420
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [Text(label), const SizedBox(height: 4), child],
-              )
-            : Row(
-                children: [
-                  Expanded(child: Text(label)),
-                  child,
-                ],
-              ),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 4,
+        children: [Text(label), child],
       ),
     );
   }

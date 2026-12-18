@@ -33,7 +33,7 @@ void main() {
 
       // With "system" selected, the phone's language is shown next to it.
       expect(find.text('Sistem · Türkçe'), findsOneWidget);
-      expect(find.text('Dil'), findsNWidgets(2)); // section + tile title
+      expect(find.text('Dil'), findsOneWidget); // section header only
 
       await tester.tap(find.byIcon(Icons.translate));
       await tester.pumpAndSettle();
@@ -47,7 +47,7 @@ void main() {
 
       expect(settings.language, 'es');
       expect(l10n.localeName, 'es');
-      expect(find.text('Idioma'), findsNWidgets(2)); // section + tile title
+      expect(find.text('Idioma'), findsOneWidget); // section header only
       expect(find.text('Español'), findsOneWidget);
       expect(find.text('Acerca de'), findsOneWidget);
     },
