@@ -15,6 +15,9 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<SettingsStore>();
+    // Changing the language rebuilds the whole app and an import rewrites the
+    // history, so both wait until the running workout is finished.
+    final active = context.select<WorkoutController, bool>((w) => w.active);
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.profileAndSettings)),
@@ -22,7 +25,11 @@ class SettingsScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
           _Section(l10n.language, [
-            _LanguageTile(current: s.language, onChanged: s.setLanguage),
+            _LanguageTile(
+              current: s.language,
+              onChanged: s.setLanguage,
+              enabled: !active,
+            ),
           ]),
           _Section(l10n.profile, [
             _Row(
@@ -159,8 +166,11 @@ class SettingsScreen extends StatelessWidget {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.swap_horiz),
+              enabled: !active,
               title: Text(l10n.importBackUpData),
-              subtitle: Text(l10n.stravaAppleHealthTCXGPX),
+              subtitle: Text(
+                active ? l10n.notDuringWorkout : l10n.stravaAppleHealthTCXGPX,
+              ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
                 context,
@@ -380,7 +390,13 @@ class _LanguageTile extends StatelessWidget {
   final String current;
   final ValueChanged<String> onChanged;
 
-  const _LanguageTile({required this.current, required this.onChanged});
+  final bool enabled;
+
+  const _LanguageTile({
+    required this.current,
+    required this.onChanged,
+    this.enabled = true,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -390,7 +406,9 @@ class _LanguageTile extends StatelessWidget {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.translate),
+      enabled: enabled,
       title: Text(currentName),
+      subtitle: enabled ? null : Text(l10n.notDuringWorkout),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => _pick(context),
     );

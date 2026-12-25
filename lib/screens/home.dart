@@ -28,6 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final dev = context.watch<DeviceManager>();
     final hist = context.watch<HistoryStore>();
     final settings = context.watch<SettingsStore>();
+    final active = context.select<WorkoutController, bool>((w) => w.active);
     final cs = Theme.of(context).colorScheme;
     final weekKm = hist.thisWeekKm().fold(0.0, (a, b) => a + b);
 
@@ -40,8 +41,9 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Text(
                   'StrideFree',
-                  style: Theme.of(context).textTheme.headlineMedium
-                      ?.copyWith(fontWeight: FontWeight.w800),
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Container(
@@ -185,13 +187,19 @@ class _HomeScreenState extends State<HomeScreen> {
               child: FilledButton.icon(
                 icon: const Icon(Icons.play_arrow_rounded, size: 32),
                 label: Text(
-                  dev.connected ? l10n.start : l10n.connectTreadmillFirst,
+                  active
+                      ? l10n.backToWorkout
+                      : dev.connected
+                      ? l10n.start
+                      : l10n.connectTreadmillFirst,
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                onPressed: dev.connected
+                onPressed: active
+                    ? () => openWorkoutScreen(context)
+                    : dev.connected
                     ? () => startWorkout(
                         context,
                         goal: goalType == GoalType.none
@@ -258,6 +266,8 @@ class _DeviceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final t = dev.treadmill;
+    // Disconnecting mid-workout would stop the belt by surprise; finish first.
+    final active = context.select<WorkoutController, bool>((w) => w.active);
     return Card(
       child: Column(
         children: [
@@ -287,7 +297,7 @@ class _DeviceCard extends StatelessWidget {
                     height: 24,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : t != null
+                : t != null && !active
                 ? TextButton(
                     onPressed: dev.disconnectTreadmill,
                     child: Text(l10n.disconnect),

@@ -20,18 +20,36 @@ Future<void> startWorkout(
     ).showSnackBar(SnackBar(content: Text(l10n.connectTreadmillFirstTurnDemo)));
     return;
   }
+  // A workout is already running (e.g. minimized): go back to it.
+  if (wc.active) return openWorkoutScreen(context);
   await wc.begin(program: program, goal: goal);
   if (!context.mounted) return;
-  await Navigator.of(context).push(
-    MaterialPageRoute(
-      fullscreenDialog: true,
-      builder: (_) => const WorkoutScreen(),
-    ),
-  );
+  await openWorkoutScreen(context);
+}
+
+/// Shows the screen of the running workout (also used by the mini bar).
+Future<void> openWorkoutScreen(BuildContext context) async {
+  if (WorkoutScreen.isOpen.value) return;
+  WorkoutScreen.isOpen.value = true;
+  try {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => const WorkoutScreen(),
+      ),
+    );
+  } finally {
+    // Minimized, or replaced by the summary when the workout ended.
+    WorkoutScreen.isOpen.value = false;
+  }
 }
 
 class WorkoutScreen extends StatefulWidget {
   const WorkoutScreen({super.key});
+
+  /// True while the workout screen is on screen. When it is minimized the
+  /// workout keeps running and the app shows a mini bar instead.
+  static final isOpen = ValueNotifier<bool>(false);
 
   @override
   State<WorkoutScreen> createState() => _WorkoutScreenState();
@@ -39,6 +57,7 @@ class WorkoutScreen extends StatefulWidget {
 
 class _WorkoutScreenState extends State<WorkoutScreen> {
   bool _leaving = false;
+
 
   Future<void> _confirmStop(BuildContext context) async {
     final wc = context.read<WorkoutController>();
@@ -150,18 +169,24 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
               ? (wc.goal.value * 60).round() - wc.elapsed
               : null);
 
+    // Back (gesture or button) minimizes; the workout keeps running.
     return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _confirmStop(context);
-      },
+      canPop: true,
       child: Scaffold(
         appBar: AppBar(
           title: Text(wc.title),
           leading: IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: () => _confirmStop(context),
+            icon: const Icon(Icons.keyboard_arrow_down),
+            tooltip: l10n.minimize,
+            onPressed: () => Navigator.of(context).maybePop(),
           ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: l10n.finish,
+              onPressed: () => _confirmStop(context),
+            ),
+          ],
         ),
         body: SafeArea(
           child: LayoutBuilder(
@@ -600,6 +625,100 @@ class _Controls extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Slim bar shown above the bottom navigation while a workout runs but its
+/// screen is minimized. Tap it to go back; pause/resume is always one tap away.
+class ActiveWorkoutBar extends StatelessWidget {
+  const ActiveWorkoutBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: WorkoutScreen.isOpen,
+      builder: (context, open, _) {
+        final wc = context.watch<WorkoutController>();
+        if (open || !wc.active) return const SizedBox.shrink();
+        final cs = Theme.of(context).colorScheme;
+        final paused = wc.state == RunState.paused;
+        final status = switch (wc.state) {
+          RunState.countdown => '${wc.countdown}',
+          RunState.starting => l10n.starting,
+          RunState.paused => '${fmtDuration(wc.elapsed)} · ${l10n.paused}',
+          _ =>
+            '${fmtDuration(wc.elapsed)} · '
+                '${wc.speed.toStringAsFixed(1)} ${l10n.kmhUnit} · '
+                '${(wc.distanceM / 1000).toStringAsFixed(2)} km',
+        };
+        return Material(
+          color: cs.primaryContainer,
+          child: InkWell(
+            onTap: () => openWorkoutScreen(context),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
+              child: Row(
+                children: [
+                  Icon(Icons.directions_run, color: cs.onPrimaryContainer),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          wc.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: cs.onPrimaryContainer,
+                          ),
+                        ),
+                        Text(
+                          status,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: cs.onPrimaryContainer,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (wc.state == RunState.running || paused)
+                    IconButton(
+                      tooltip: paused ? l10n.resume : l10n.pause,
+                      color: cs.onPrimaryContainer,
+                      icon: Icon(
+                        paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                      ),
+                      onPressed: () async {
+                        final ok = await wc.togglePause();
+                        if (!ok && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(l10n.treadmillNotConnectedHelp),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                  IconButton(
+                    tooltip: l10n.backToWorkout,
+                    color: cs.onPrimaryContainer,
+                    icon: const Icon(Icons.keyboard_arrow_up),
+                    onPressed: () => openWorkoutScreen(context),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

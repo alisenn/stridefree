@@ -24,9 +24,18 @@ void main() {
       final settings = SettingsStore();
       addTearDown(() => applyLocale(const Locale('tr')));
 
+      final workout = WorkoutController(
+        DeviceManager(),
+        settings,
+        HistoryStore(),
+      );
+
       await tester.pumpWidget(
-        ChangeNotifierProvider.value(
-          value: settings,
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: settings),
+            ChangeNotifierProvider.value(value: workout),
+          ],
           child: const MaterialApp(home: SettingsScreen()),
         ),
       );
