@@ -6,6 +6,7 @@ import 'diagnostics.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'screens/history.dart';
+import 'screens/workout.dart';
 import 'screens/home.dart';
 import 'screens/programs.dart';
 import 'screens/settings.dart';
@@ -135,10 +136,42 @@ class _RootNavState extends State<RootNav> {
   // The tree is rebuilt on language change; static so the selected tab is kept.
   static int index = 0;
 
+  late final WorkoutController _wc;
+  bool _wasActive = false;
+
   @override
   void initState() {
     super.initState();
+    _wc = context.read<WorkoutController>();
+    _wasActive = _wc.active;
+    _wc.addListener(_onWorkoutChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkRecovery());
+  }
+
+  @override
+  void dispose() {
+    _wc.removeListener(_onWorkoutChanged);
+    super.dispose();
+  }
+
+  /// A workout can end while its screen is minimized (program done, goal
+  /// reached). The workout screen shows the summary itself when it is open;
+  /// otherwise show it from here.
+  void _onWorkoutChanged() {
+    final active = _wc.active;
+    final ended = _wasActive && !active;
+    _wasActive = active;
+    if (!ended || WorkoutScreen.isOpen.value) return;
+    final s = _wc.lastFinished;
+    if (s == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => SessionDetailScreen(session: s, isSummary: true),
+        ),
+      );
+    });
   }
 
   /// If the app closed during a workout, recover the unfinished workout.
@@ -188,25 +221,31 @@ class _RootNavState extends State<RootNav> {
           child: IndexedStack(index: index, children: pages),
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (i) => setState(() => index = i),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.directions_run),
-            label: l10n.run,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.view_timeline),
-            label: l10n.programs,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.insights),
-            label: l10n.history,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.person),
-            label: l10n.profile,
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const ActiveWorkoutBar(),
+          NavigationBar(
+            selectedIndex: index,
+            onDestinationSelected: (i) => setState(() => index = i),
+            destinations: [
+              NavigationDestination(
+                icon: const Icon(Icons.directions_run),
+                label: l10n.run,
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.view_timeline),
+                label: l10n.programs,
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.insights),
+                label: l10n.history,
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.person),
+                label: l10n.profile,
+              ),
+            ],
           ),
         ],
       ),
