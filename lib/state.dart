@@ -725,7 +725,7 @@ class WorkoutController extends ChangeNotifier {
     if (program != null) {
       _applySegment(0);
     } else {
-      targetSpeed = 3.0;
+      targetSpeed = t.startSpeed;
       await t.setSpeed(targetSpeed);
     }
   }

@@ -582,7 +582,7 @@ class _Controls extends StatelessWidget {
           runSpacing: 6,
           alignment: WrapAlignment.center,
           children: [
-            for (final s in [3.0, 5.0, 6.5, 8.0, 10.0, 12.0])
+            for (final s in t?.quickSpeeds ?? const <double>[])
               ActionChip(
                 label: Text(s.toStringAsFixed(s % 1 == 0 ? 0 : 1)),
                 onPressed: () => wc.setSpeed(s),

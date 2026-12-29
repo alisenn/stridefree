@@ -35,6 +35,19 @@ abstract class Treadmill {
   double maxIncline = 15;
   bool supportsIncline = true;
 
+  /// Walking pads are told apart by their low top speed.
+  bool get isWalkingPad => maxSpeed > 0 && maxSpeed <= 8;
+
+  /// Speed a free run starts at: gentle on walking pads, never below the
+  /// treadmill's minimum.
+  double get startSpeed =>
+      isWalkingPad ? (minSpeed > 1.0 ? minSpeed : 1.0) : 3.0;
+
+  /// Speeds offered as quick buttons during a workout.
+  List<double> get quickSpeeds => isWalkingPad
+      ? [for (var v = startSpeed.ceil(); v <= maxSpeed; v++) v.toDouble()]
+      : const [3.0, 5.0, 6.5, 8.0, 10.0, 12.0];
+
   /// false: the treadmill doesn't accept commands from the app (it only sends data).
   /// It is then operated with its own buttons; the app still records.
   bool get controllable => true;
