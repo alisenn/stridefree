@@ -18,6 +18,7 @@ const kBleLicense = License.nonprofit;
 final ftmsService = Guid('1826');
 final treadmillDataChar = Guid('2ACD');
 final controlPointChar = Guid('2AD9');
+final machineFeatureChar = Guid('2ACC');
 final speedRangeChar = Guid('2AD4');
 final inclineRangeChar = Guid('2AD5');
 final hrService = Guid('180D');
@@ -64,7 +65,8 @@ class _Reader {
   final List<int> b;
   int i = 0;
   _Reader(this.b);
-  bool has(int n) => i + n <= b.length;
+  int get left => b.length - i;
+  bool has(int n) => n <= left;
   int u8() => b[i++];
   int u16() {
     final v = b[i] | (b[i + 1] << 8);
@@ -84,15 +86,23 @@ class _Reader {
   }
 }
 
+/// Whether the Fitness Machine Feature value (0x2ACC) has "Step Count Supported".
 @visibleForTesting
-TreadmillData parseTreadmillData(List<int> bytes) {
+bool ftmsCountsSteps(List<int> features) =>
+    features.isNotEmpty && (features[0] & (1 << 6)) != 0;
+
+/// FTMS has no step count field for treadmills. Some of them (e.g. UREVO) set the
+/// reserved flag bit 13 and append the count as 3 bytes. Other vendors may use that
+/// bit for something else, so it is only read when [countsSteps] is true.
+@visibleForTesting
+TreadmillData parseTreadmillData(List<int> bytes, {bool countsSteps = false}) {
   if (bytes.length < 2) return const TreadmillData();
   final r = _Reader(bytes);
   final flags = r.u16();
   bool f(int bit) => (flags & (1 << bit)) != 0;
 
   double? speed, incline;
-  int? dist, kcal, hr, elapsed;
+  int? dist, kcal, hr, elapsed, steps;
   try {
     if (!f(0) && r.has(2)) speed = r.u16() / 100.0; // bit0=0 → speed present
     if (f(1) && r.has(2)) r.u16(); // average speed
@@ -115,6 +125,12 @@ TreadmillData parseTreadmillData(List<int> bytes) {
     if (f(8) && r.has(1)) hr = r.u8();
     if (f(9) && r.has(1)) r.u8(); // MET
     if (f(10) && r.has(2)) elapsed = r.u16();
+    if (f(11) && r.has(2)) r.u16(); // remaining time
+    if (f(12) && r.has(4)) {
+      r.u16();
+      r.u16(); // force on belt, power output
+    }
+    if (countsSteps && f(13) && r.left == 3) steps = r.u24();
   } catch (_) {
     // Short / non-standard packets: continue with what was parsed
   }
@@ -125,6 +141,7 @@ TreadmillData parseTreadmillData(List<int> bytes) {
     kcal: (kcal != null && kcal != 0xFFFF) ? kcal : null,
     heartRate: (hr != null && hr > 0) ? hr : null,
     elapsedS: elapsed,
+    steps: steps,
   );
 }
 
@@ -346,6 +363,7 @@ class FtmsTreadmill extends Treadmill {
   final BluetoothDevice device;
   FtmsControl? _ctl;
   double _speedStep = 0.01;
+  bool _countsSteps = false;
   final _data = StreamController<TreadmillData>.broadcast();
   final _conn = StreamController<bool>.broadcast();
   final List<StreamSubscription> _subs = [];
@@ -405,7 +423,7 @@ class FtmsTreadmill extends Treadmill {
     if (dataC != null) {
       _subs.add(
         dataC.onValueReceived.listen((v) {
-          final parsed = parseTreadmillData(v);
+          final parsed = parseTreadmillData(v, countsSteps: _countsSteps);
           final summary = _dataSummary(parsed);
           DiagnosticsLog.instance.event(
             'FTMS',
@@ -427,6 +445,19 @@ class FtmsTreadmill extends Treadmill {
       DiagnosticsLog.instance.event('FTMS', 'Treadmill data notifications on');
     }
 
+    final mf = find(machineFeatureChar);
+    if (mf != null) {
+      try {
+        final raw = await mf.read();
+        _countsSteps = ftmsCountsSteps(raw);
+        DiagnosticsLog.instance.event(
+          'FTMS',
+          'RX features ${hexBytes(raw)} countsSteps=$_countsSteps',
+        );
+      } catch (e) {
+        DiagnosticsLog.instance.event('FTMS', 'Feature read failed: $e');
+      }
+    }
     final sr = find(speedRangeChar);
     if (sr != null) {
       try {

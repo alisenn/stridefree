@@ -783,7 +783,7 @@ class WorkoutController extends ChangeNotifier {
   }
 
   /// Whether steps come from an estimate rather than the treadmill's counter
-  bool get stepsEstimated => !_usingDeviceSteps;
+  bool get stepsEstimated => !_usingDeviceSteps && dev.last.steps == null;
 
   void _tick() {
     if (state == RunState.paused) {
@@ -831,7 +831,7 @@ class WorkoutController extends ChangeNotifier {
       elevationM += v / 3.6 * dt * (incline / 100);
     }
     kcal += _kcalPerSec(v, incline) * dt;
-    if (!_usingDeviceSteps && v >= 0.5) {
+    if (stepsEstimated && v >= 0.5) {
       steps += v / 3.6 * dt / strideLengthM(settings.heightCm, v);
     }
     if (v > maxSpeed) maxSpeed = v;
@@ -907,7 +907,7 @@ class WorkoutController extends ChangeNotifier {
       elevationM += _lastV / 3.6 * sec * (_lastInc / 100);
     }
     kcal += _kcalPerSec(_lastV, _lastInc) * sec;
-    if (!_usingDeviceSteps) {
+    if (stepsEstimated) {
       steps += _lastV / 3.6 * sec / strideLengthM(settings.heightCm, _lastV);
     }
   }

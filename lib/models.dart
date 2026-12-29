@@ -12,7 +12,7 @@ class TreadmillData {
   final int? heartRate;
   final int? elapsedS;
 
-  /// Total steps counted by the treadmill (only some treadmills, e.g. FitShow)
+  /// Total steps counted by the treadmill (only some treadmills, e.g. FitShow, UREVO)
   final int? steps;
 
   const TreadmillData({
