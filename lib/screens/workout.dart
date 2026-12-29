@@ -416,16 +416,20 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                         paused ? l10n.resume : l10n.pause,
                         style: const TextStyle(fontSize: 18),
                       ),
-                      onPressed: () async {
-                        final ok = await wc.togglePause();
-                        if (!ok && context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(l10n.treadmillNotConnectedHelp),
-                            ),
-                          );
-                        }
-                      },
+                      onPressed: wc.stopping
+                          ? null
+                          : () async {
+                              final ok = await wc.togglePause();
+                              if (!ok && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      l10n.treadmillNotConnectedHelp,
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
                     ),
                   ),
                 ),
@@ -696,16 +700,20 @@ class ActiveWorkoutBar extends StatelessWidget {
                       icon: Icon(
                         paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
                       ),
-                      onPressed: () async {
-                        final ok = await wc.togglePause();
-                        if (!ok && context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(l10n.treadmillNotConnectedHelp),
-                            ),
-                          );
-                        }
-                      },
+                      onPressed: wc.stopping
+                          ? null
+                          : () async {
+                              final ok = await wc.togglePause();
+                              if (!ok && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      l10n.treadmillNotConnectedHelp,
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
                     ),
                   IconButton(
                     tooltip: l10n.backToWorkout,

@@ -559,6 +559,36 @@ class WorkoutController extends ChangeNotifier {
   int? get hr => dev.heartRate;
   bool get active => state != RunState.idle;
 
+  static const _stoppingTimeout = Duration(seconds: 5);
+  DateTime? _stoppingUntil;
+  double _stoppingSpeed = 0;
+
+  /// Paused, but the belt is still slowing down. Treadmills can ignore a start
+  /// command in this phase, so resuming has to wait until the reported speed is
+  /// 0. Gives up when the speed hasn't dropped for 5 s, for treadmills that
+  /// never report 0.
+  bool get stopping => _stoppingUntil != null;
+
+  /// Clears [stopping] once the belt has stopped, disconnected or timed out.
+  void _checkStopped(DateTime now, {double? speedKmh}) {
+    final until = _stoppingUntil;
+    if (until == null) return;
+    if ((speedKmh != null && speedKmh < 0.1) ||
+        dev.treadmill == null ||
+        !now.isBefore(until)) {
+      _stoppingUntil = null;
+      notifyListeners();
+    } else if (speedKmh != null && speedKmh < _stoppingSpeed) {
+      _stoppingSpeed = speedKmh;
+      _stoppingUntil = now.add(_stoppingTimeout);
+    }
+  }
+
+  /// For tests: step the stopping check at [now].
+  @visibleForTesting
+  void debugCheckStopped(DateTime now, {double? speedKmh}) =>
+      _checkStopped(now, speedKmh: speedKmh);
+
   double? get paceMinPerKm => speed < 0.5 ? null : 60 / speed;
 
   int _elapsedNow() {
@@ -663,6 +693,7 @@ class WorkoutController extends ChangeNotifier {
     _nextSampleAt = 5;
     _lastSavedAt = 0;
     pausedByDisconnect = false;
+    _stoppingUntil = null;
     beltNotMoving = false;
     _kickUntil = null;
   }
@@ -732,6 +763,7 @@ class WorkoutController extends ChangeNotifier {
 
   void _onData(TreadmillData d) {
     final now = DateTime.now();
+    _checkStopped(now, speedKmh: d.speedKmh);
     final sinceData = _lastDataAt == null
         ? 0.0
         : now.difference(_lastDataAt!).inMilliseconds / 1000;
@@ -787,6 +819,7 @@ class WorkoutController extends ChangeNotifier {
 
   void _tick() {
     if (state == RunState.paused) {
+      _checkStopped(DateTime.now());
       notifyListeners();
       return;
     }
@@ -1003,11 +1036,18 @@ class WorkoutController extends ChangeNotifier {
   void nudgeIncline(int dir) => setIncline(targetIncline + dir);
 
   /// Pause / resume. Can't resume if the treadmill isn't connected (returns false).
+  /// Ignored while the belt is still stopping, see [stopping].
   Future<bool> togglePause() async {
     final t = dev.treadmill;
+    if (stopping) return true;
     if (state == RunState.running) {
       _pauseClock();
       state = RunState.paused;
+      // Without control the belt doesn't follow the app: nothing to wait for.
+      if (t != null && t.controllable) {
+        _stoppingSpeed = speed;
+        _stoppingUntil = DateTime.now().add(_stoppingTimeout);
+      }
       _autosave();
       notifyListeners();
       await t?.pause();
