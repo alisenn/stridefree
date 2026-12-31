@@ -274,5 +274,8 @@
   "diagnosticLogDeleteMessage": "Günlük kalıcı olarak silinecek. Tanılama günlüğü çalışıyorsa o da durdurulacak.",
   "diagnosticLogDeleteSuccess": "Günlük silindi.",
   "diagnosticLogDeleteError": "Günlük silinemedi.",
-  "homeStreak": "{count} günlük seri"
+  "homeStreak": "{count} günlük seri",
+  "speedUpQuestion": "Hız {speed} km/s olsun mu?",
+  "speedUpConfirm": "Hızlan",
+  "finishWorkoutTooShort": "Bant durdurulacak. {seconds} saniyeden kısa antrenmanlar kaydedilmez."
 }

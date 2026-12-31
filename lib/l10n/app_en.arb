@@ -577,5 +577,22 @@
         "type": "int"
       }
     }
+  },
+  "speedUpQuestion": "Speed up to {speed} km/h?",
+  "@speedUpQuestion": {
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "speedUpConfirm": "Speed up",
+  "finishWorkoutTooShort": "The treadmill will stop. Workouts under {seconds} seconds are not saved.",
+  "@finishWorkoutTooShort": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
   }
 }

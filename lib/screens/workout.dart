@@ -44,6 +44,35 @@ Future<void> openWorkoutScreen(BuildContext context) async {
   }
 }
 
+/// Quick speed buttons. A big jump up has to be confirmed first, because a
+/// mistaken tap would speed the belt up under the runner; everything else
+/// (above all slowing down) applies immediately.
+void _pickSpeed(BuildContext context, WorkoutController wc, double v) {
+  final messenger = ScaffoldMessenger.of(context)..clearSnackBars();
+  if (!wc.isBigSpeedUp(v)) {
+    wc.setSpeed(v);
+    return;
+  }
+  // A snack bar sits above the bottom bar, so slowing down, pausing and
+  // finishing stay reachable. Ignoring it changes nothing.
+  final state = wc.state;
+  messenger.showSnackBar(
+    SnackBar(
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 5),
+      persist: false,
+      content: Text(l10n.speedUpQuestion(wc.allowedSpeed(v).toString())),
+      action: SnackBarAction(
+        label: l10n.speedUpConfirm,
+        // Paused or finished meanwhile: the question no longer applies.
+        onPressed: () {
+          if (wc.state == state) wc.setSpeed(v);
+        },
+      ),
+    ),
+  );
+}
+
 class WorkoutScreen extends StatefulWidget {
   const WorkoutScreen({super.key});
 
@@ -58,14 +87,20 @@ class WorkoutScreen extends StatefulWidget {
 class _WorkoutScreenState extends State<WorkoutScreen> {
   bool _leaving = false;
 
-
   Future<void> _confirmStop(BuildContext context) async {
     final wc = context.read<WorkoutController>();
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text(l10n.finishWorkout),
-        content: Text(l10n.finishWorkoutBody),
+        // Follows the clock: the workout keeps running behind the dialog.
+        content: Consumer<WorkoutController>(
+          builder: (_, wc, _) => Text(
+            wc.elapsed < WorkoutController.minSavedSec
+                ? l10n.finishWorkoutTooShort(WorkoutController.minSavedSec)
+                : l10n.finishWorkoutBody,
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
@@ -94,6 +129,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       _leaving = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!context.mounted) return;
+        // An open speed-up question must not reach the next workout.
+        ScaffoldMessenger.of(context).clearSnackBars();
         final s = wc.lastFinished;
         if (s != null) {
           Navigator.of(context).pushReplacement(
@@ -124,7 +161,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                   color: cs.primary,
                 ),
               ),
-              TextButton(onPressed: wc.finish, child: Text(l10n.cancel)),
+              TextButton(
+                // Cancelling a resume keeps the workout, still paused.
+                onPressed: wc.resuming ? wc.togglePause : wc.finish,
+                child: Text(l10n.cancel),
+              ),
             ],
           ),
         ),
@@ -206,7 +247,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                     ),
                     const SizedBox(height: 8),
                     if (seg != null)
-                      Row(
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        spacing: 12,
                         children: [
                           Text(
                             l10n.segmentProgress(
@@ -215,11 +258,12 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                             ),
                             style: TextStyle(color: cs.onSurfaceVariant),
                           ),
-                          const Spacer(),
                           Text(
                             next != null
                                 ? l10n.nextSegment(
-                                    next.speed.toStringAsFixed(1),
+                                    wc
+                                        .allowedSpeed(next.speed)
+                                        .toStringAsFixed(1),
                                     next.incline.round(),
                                     fmtDuration(wc.segmentRemaining),
                                   )
@@ -583,10 +627,12 @@ class _Controls extends StatelessWidget {
           alignment: WrapAlignment.center,
           children: [
             for (final s in [3.0, 5.0, 6.5, 8.0, 10.0, 12.0])
-              ActionChip(
-                label: Text(s.toStringAsFixed(s % 1 == 0 ? 0 : 1)),
-                onPressed: () => wc.setSpeed(s),
-              ),
+              // Speeds the limit or the treadmill doesn't allow are left out.
+              if (wc.allowedSpeed(s) == s)
+                ActionChip(
+                  label: Text(s.toStringAsFixed(s % 1 == 0 ? 0 : 1)),
+                  onPressed: () => _pickSpeed(context, wc, s),
+                ),
           ],
         ),
         if (s.manualInclineEnabled) ...[
@@ -689,7 +735,7 @@ class ActiveWorkoutBar extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (wc.state == RunState.running || paused)
+                  if (wc.state == RunState.running || paused || wc.resuming)
                     IconButton(
                       tooltip: paused ? l10n.resume : l10n.pause,
                       color: cs.onPrimaryContainer,
