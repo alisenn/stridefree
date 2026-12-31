@@ -1,12 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stride_free/devices.dart';
 import 'package:stride_free/l10n.dart';
 import 'package:stride_free/models.dart';
-import 'package:stride_free/screens/workout.dart';
 import 'package:stride_free/state.dart';
+
+import 'support.dart';
 
 /// Fake treadmill that records every command in order.
 class CommandTreadmill extends Treadmill {
@@ -44,11 +44,6 @@ void main() {
     double limit = 16,
     WorkoutProgram? program,
   }) async {
-    tester.view.physicalSize = const Size(400, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-    applyLocale(const Locale('en'));
-    addTearDown(() => applyLocale(const Locale('tr')));
     SharedPreferences.setMockInitialValues({
       'countdown': false,
       'speedLimit': limit,
@@ -60,17 +55,7 @@ void main() {
     wc = WorkoutController(dev, settings, HistoryStore());
     await wc.begin(program: program);
     if (countdown != false) settings.setAppCountdown(true);
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider.value(value: settings),
-          ChangeNotifierProvider.value(value: dev),
-          ChangeNotifierProvider.value(value: wc),
-        ],
-        child: const MaterialApp(home: WorkoutScreen()),
-      ),
-    );
-    await tester.pump();
+    await pumpApp(tester, wc: wc);
     expect(wc.state, RunState.running);
     t.commands.clear();
   }

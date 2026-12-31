@@ -594,5 +594,23 @@
         "type": "int"
       }
     }
+  },
+  "moreDetails": "More details",
+  "fewerDetails": "Fewer details",
+  "increaseValue": "Increase {name}",
+  "@increaseValue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "decreaseValue": "Decrease {name}",
+  "@decreaseValue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

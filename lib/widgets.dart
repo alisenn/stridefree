@@ -1,4 +1,6 @@
 // Shared visual components: metric tiles, plus/minus control, charts.
+import 'dart:async';
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
@@ -112,10 +114,17 @@ class AdjustControl extends StatelessWidget {
   final String value;
   final VoidCallback onMinus;
   final VoidCallback onPlus;
+
+  /// Small version for forms. Holding its buttons repeats the step; the big
+  /// one, which moves the belt, always takes one step per tap.
   final bool compact;
+
+  /// What screen readers call the value when [label] is only a unit.
+  final String? name;
 
   const AdjustControl({
     super.key,
+    this.name,
     required this.label,
     required this.value,
     required this.onMinus,
@@ -126,15 +135,13 @@ class AdjustControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final size = compact ? 36.0 : 56.0;
-    Widget btn(IconData i, VoidCallback f) => SizedBox(
-      width: size,
-      height: size,
-      child: IconButton.filledTonal(
-        padding: EdgeInsets.zero,
-        onPressed: f,
-        icon: Icon(i, size: compact ? 18 : 28),
-      ),
+    Widget btn(IconData i, String semanticLabel, VoidCallback f) => _StepButton(
+      icon: i,
+      semanticLabel: semanticLabel,
+      size: compact ? 44 : 56,
+      iconSize: compact ? 20 : 28,
+      repeat: compact,
+      onPressed: f,
     );
     return Container(
       padding: EdgeInsets.all(compact ? 4 : 8),
@@ -146,7 +153,7 @@ class AdjustControl extends StatelessWidget {
         mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          btn(Icons.remove, onMinus),
+          btn(Icons.remove, l10n.decreaseValue(name ?? label), onMinus),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Column(
@@ -167,9 +174,74 @@ class AdjustControl extends StatelessWidget {
               ],
             ),
           ),
-          btn(Icons.add, onPlus),
+          btn(Icons.add, l10n.increaseValue(name ?? label), onPlus),
         ],
       ),
+    );
+  }
+}
+
+class _StepButton extends StatefulWidget {
+  final IconData icon;
+  final String semanticLabel;
+  final double size, iconSize;
+  final bool repeat;
+  final VoidCallback onPressed;
+  const _StepButton({
+    required this.icon,
+    required this.semanticLabel,
+    required this.size,
+    required this.iconSize,
+    required this.repeat,
+    required this.onPressed,
+  });
+
+  @override
+  State<_StepButton> createState() => _StepButtonState();
+}
+
+class _StepButtonState extends State<_StepButton> {
+  Timer? _timer;
+
+  void _start() {
+    widget.onPressed();
+    // Reads widget.onPressed on every step: it changes with the value.
+    _timer = Timer.periodic(
+      const Duration(milliseconds: 100),
+      (_) => widget.onPressed(),
+    );
+  }
+
+  void _stop() => _timer?.cancel();
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final button = SizedBox(
+      width: widget.size,
+      height: widget.size,
+      child: IconButton.filledTonal(
+        padding: EdgeInsets.zero,
+        onPressed: widget.onPressed,
+        icon: Icon(
+          widget.icon,
+          size: widget.iconSize,
+          semanticLabel: widget.semanticLabel,
+        ),
+      ),
+    );
+    if (!widget.repeat) return button;
+    return GestureDetector(
+      excludeFromSemantics: true,
+      onLongPressStart: (_) => _start(),
+      onLongPressEnd: (_) => _stop(),
+      onLongPressCancel: _stop,
+      child: button,
     );
   }
 }

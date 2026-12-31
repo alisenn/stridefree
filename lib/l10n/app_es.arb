@@ -277,5 +277,9 @@
   "homeStreak": "{count, plural, one{Racha de {count} día} other{Racha de {count} días}}",
   "speedUpQuestion": "¿Subir a {speed} km/h?",
   "speedUpConfirm": "Acelerar",
-  "finishWorkoutTooShort": "La cinta se detendrá. Los entrenamientos de menos de {seconds} segundos no se guardan."
+  "finishWorkoutTooShort": "La cinta se detendrá. Los entrenamientos de menos de {seconds} segundos no se guardan.",
+  "moreDetails": "Más detalles",
+  "fewerDetails": "Menos detalles",
+  "increaseValue": "Aumentar: {name}",
+  "decreaseValue": "Reducir: {name}"
 }

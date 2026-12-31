@@ -277,5 +277,9 @@
   "homeStreak": "{count} günlük seri",
   "speedUpQuestion": "Hız {speed} km/s olsun mu?",
   "speedUpConfirm": "Hızlan",
-  "finishWorkoutTooShort": "Bant durdurulacak. {seconds} saniyeden kısa antrenmanlar kaydedilmez."
+  "finishWorkoutTooShort": "Bant durdurulacak. {seconds} saniyeden kısa antrenmanlar kaydedilmez.",
+  "moreDetails": "Ayrıntılar",
+  "fewerDetails": "Ayrıntıları gizle",
+  "increaseValue": "Artır: {name}",
+  "decreaseValue": "Azalt: {name}"
 }

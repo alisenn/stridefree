@@ -31,6 +31,15 @@ class SettingsStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether the workout screen also shows steps, pace, elevation and incline
+  /// presets. The choice is remembered.
+  bool workoutDetails = prefs.getBool('workoutDetails') ?? false;
+
+  void setWorkoutDetails(bool v) {
+    prefs.setBool('workoutDetails', workoutDetails = v);
+    notifyListeners();
+  }
+
   int age = prefs.getInt('age') ?? 30;
   double speedLimit = prefs.getDouble('speedLimit') ?? 16;
   double speedStep = prefs.getDouble('speedStep') ?? 0.5;

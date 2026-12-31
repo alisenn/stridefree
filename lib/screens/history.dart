@@ -353,6 +353,49 @@ class _SessionTile extends StatelessWidget {
   }
 }
 
+/// Asked once, after the first workout: if the treadmill also counts down,
+/// the app's countdown can be skipped.
+class _CountdownPrompt extends StatelessWidget {
+  const _CountdownPrompt();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsStore>();
+    if (settings.appCountdown != null) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(top: 24),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      decoration: BoxDecoration(
+        color: cs.secondaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.countdownPrompt,
+            style: TextStyle(color: cs.onSecondaryContainer),
+          ),
+          OverflowBar(
+            alignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => settings.setAppCountdown(true),
+                child: Text(l10n.keep),
+              ),
+              TextButton(
+                onPressed: () => settings.setAppCountdown(false),
+                child: Text(l10n.turnOffCountdown),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class SessionDetailScreen extends StatelessWidget {
   final WorkoutSession session;
   final bool isSummary;
@@ -489,6 +532,7 @@ class SessionDetailScreen extends StatelessWidget {
                 ),
               ],
               if (isSummary) ...[
+                const _CountdownPrompt(),
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: () => Navigator.of(context).pop(),
