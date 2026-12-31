@@ -44,6 +44,35 @@ Future<void> openWorkoutScreen(BuildContext context) async {
   }
 }
 
+/// Quick speed buttons. A big jump up has to be confirmed first, because a
+/// mistaken tap would speed the belt up under the runner; everything else
+/// (above all slowing down) applies immediately.
+void _pickSpeed(BuildContext context, WorkoutController wc, double v) {
+  final messenger = ScaffoldMessenger.of(context)..clearSnackBars();
+  if (!wc.isBigSpeedUp(v)) {
+    wc.setSpeed(v);
+    return;
+  }
+  // A snack bar sits above the bottom bar, so slowing down, pausing and
+  // finishing stay reachable. Ignoring it changes nothing.
+  final state = wc.state;
+  messenger.showSnackBar(
+    SnackBar(
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 5),
+      persist: false,
+      content: Text(l10n.speedUpQuestion(wc.allowedSpeed(v).localized(1))),
+      action: SnackBarAction(
+        label: l10n.speedUpConfirm,
+        // Paused or finished meanwhile: the question no longer applies.
+        onPressed: () {
+          if (wc.state == state) wc.setSpeed(v);
+        },
+      ),
+    ),
+  );
+}
+
 class WorkoutScreen extends StatefulWidget {
   const WorkoutScreen({super.key});
 
@@ -58,14 +87,20 @@ class WorkoutScreen extends StatefulWidget {
 class _WorkoutScreenState extends State<WorkoutScreen> {
   bool _leaving = false;
 
-
   Future<void> _confirmStop(BuildContext context) async {
     final wc = context.read<WorkoutController>();
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text(l10n.finishWorkout),
-        content: Text(l10n.finishWorkoutBody),
+        // Follows the clock: the workout keeps running behind the dialog.
+        content: Consumer<WorkoutController>(
+          builder: (_, wc, _) => Text(
+            wc.elapsed < WorkoutController.minSavedSec
+                ? l10n.finishWorkoutTooShort(WorkoutController.minSavedSec)
+                : l10n.finishWorkoutBody,
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
@@ -94,6 +129,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       _leaving = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!context.mounted) return;
+        // An open speed-up question must not reach the next workout.
+        ScaffoldMessenger.of(context).clearSnackBars();
         final s = wc.lastFinished;
         if (s != null) {
           Navigator.of(context).pushReplacement(
@@ -124,7 +161,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                   color: cs.primary,
                 ),
               ),
-              TextButton(onPressed: wc.finish, child: Text(l10n.cancel)),
+              TextButton(
+                // Cancelling a resume keeps the workout, still paused.
+                onPressed: wc.resuming ? wc.togglePause : wc.finish,
+                child: Text(l10n.cancel),
+              ),
             ],
           ),
         ),
@@ -180,13 +221,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             tooltip: l10n.minimize,
             onPressed: () => Navigator.of(context).maybePop(),
           ),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.close),
-              tooltip: l10n.finish,
-              onPressed: () => _confirmStop(context),
-            ),
-          ],
         ),
         body: SafeArea(
           child: LayoutBuilder(
@@ -206,7 +240,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                     ),
                     const SizedBox(height: 8),
                     if (seg != null)
-                      Row(
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        spacing: 12,
                         children: [
                           Text(
                             l10n.segmentProgress(
@@ -215,11 +251,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                             ),
                             style: TextStyle(color: cs.onSurfaceVariant),
                           ),
-                          const Spacer(),
                           Text(
                             next != null
                                 ? l10n.nextSegment(
-                                    next.speed.toStringAsFixed(1),
+                                    wc.allowedSpeed(next.speed).localized(1),
                                     next.incline.round(),
                                     fmtDuration(wc.segmentRemaining),
                                   )
@@ -310,40 +345,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                         ],
                       ),
                     ),
-                  // Ask once on the first workout: if the treadmill also counts down, skip the double wait.
-                  if (settings.appCountdown == null &&
-                      wc.state == RunState.running)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                      decoration: BoxDecoration(
-                        color: cs.secondaryContainer,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            l10n.countdownPrompt,
-                            style: TextStyle(color: cs.onSecondaryContainer),
-                          ),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              TextButton(
-                                onPressed: () => settings.setAppCountdown(true),
-                                child: Text(l10n.keep),
-                              ),
-                              TextButton(
-                                onPressed: () =>
-                                    settings.setAppCountdown(false),
-                                child: Text(l10n.turnOffCountdown),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
                   // ---- large gauges ----
                   Row(
                     children: [
@@ -362,10 +363,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                       Expanded(
                         child: _Hero(
                           label: l10n.speedHero,
-                          value: wc.speed.toStringAsFixed(1),
-                          sub: l10n.speedTarget(
-                            wc.targetSpeed.toStringAsFixed(1),
-                          ),
+                          value: wc.speed.localized(1),
+                          sub: l10n.speedTarget(wc.targetSpeed.localized(1)),
                           color: cs.primary,
                         ),
                       ),
@@ -394,56 +393,72 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         bottomNavigationBar: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Row(
+            // The speed stays next to Pause and Finish, so it never has to be
+            // scrolled to while running.
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 60,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: paused
-                            ? cs.primary
-                            : cs.secondaryContainer,
-                        foregroundColor: paused
-                            ? cs.onPrimary
-                            : cs.onSecondaryContainer,
-                      ),
-                      icon: Icon(
-                        paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                        size: 30,
-                      ),
-                      label: Text(
-                        paused ? l10n.resume : l10n.pause,
-                        style: const TextStyle(fontSize: 18),
-                      ),
-                      onPressed: () async {
-                        final ok = await wc.togglePause();
-                        if (!ok && context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(l10n.treadmillNotConnectedHelp),
-                            ),
-                          );
-                        }
-                      },
-                    ),
-                  ),
+                AdjustControl(
+                  label: l10n.speedMetric,
+                  value: wc.targetSpeed.localized(1),
+                  onMinus: () => wc.nudgeSpeed(-1),
+                  onPlus: () => wc.nudgeSpeed(1),
                 ),
-                const SizedBox(width: 12),
-                SizedBox(
-                  height: 60,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: cs.errorContainer,
-                      foregroundColor: cs.onErrorContainer,
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 60,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: paused
+                                ? cs.primary
+                                : cs.secondaryContainer,
+                            foregroundColor: paused
+                                ? cs.onPrimary
+                                : cs.onSecondaryContainer,
+                          ),
+                          icon: Icon(
+                            paused
+                                ? Icons.play_arrow_rounded
+                                : Icons.pause_rounded,
+                            size: 30,
+                          ),
+                          label: Text(
+                            paused ? l10n.resume : l10n.pause,
+                            style: const TextStyle(fontSize: 18),
+                          ),
+                          onPressed: () async {
+                            final ok = await wc.togglePause();
+                            if (!ok && context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(l10n.treadmillNotConnectedHelp),
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                      ),
                     ),
-                    icon: const Icon(Icons.stop_rounded, size: 30),
-                    label: Text(
-                      l10n.finish,
-                      style: const TextStyle(fontSize: 18),
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      height: 60,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: cs.errorContainer,
+                          foregroundColor: cs.onErrorContainer,
+                        ),
+                        icon: const Icon(Icons.stop_rounded, size: 30),
+                        label: Text(
+                          l10n.finish,
+                          style: const TextStyle(fontSize: 18),
+                        ),
+                        onPressed: () => _confirmStop(context),
+                      ),
                     ),
-                    onPressed: () => _confirmStop(context),
-                  ),
+                  ],
                 ),
               ],
             ),
@@ -501,64 +516,75 @@ class _Metrics extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final settings = context.watch<SettingsStore>();
+    final details = settings.workoutDetails;
     final tiles = [
       MetricTile(
         label: l10n.distance,
-        value: (wc.distanceM / 1000).toStringAsFixed(2),
+        value: (wc.distanceM / 1000).localized(2),
         unit: 'km',
         icon: Icons.straighten,
       ),
       MetricTile(
         label: l10n.calories,
-        value: wc.kcal.toStringAsFixed(0),
+        value: wc.kcal.localized(0),
         unit: 'kcal',
         icon: Icons.local_fire_department,
       ),
+      // The heart icon already says what it is; the zone name alone stays
+      // readable in a narrow tile.
       MetricTile(
-        label: l10n.steps,
-        value: fmtSteps(wc.steps.round(), estimated: wc.stepsEstimated),
-        icon: Icons.directions_walk,
-      ),
-      MetricTile(
-        label: l10n.pace,
-        value: fmtPace(wc.paceMinPerKm),
-        unit: '/km',
-        icon: Icons.speed,
-      ),
-      MetricTile(
-        label: l10n.inclineLabel,
-        value: wc.incline.toStringAsFixed(1),
-        unit: '%',
-        icon: Icons.terrain,
-      ),
-      MetricTile(
-        label: zone > 0 ? l10n.hrZone(zoneNames[zone]) : l10n.heartRate,
+        label: zone > 0 ? zoneNames[zone] : l10n.heartRate,
         value: hr?.toString() ?? '--',
         unit: 'bpm',
         icon: Icons.favorite,
         color: zone > 0 ? zoneColors[zone] : null,
       ),
-      MetricTile(
-        label: l10n.elevation,
-        value: wc.elevationM.toStringAsFixed(0),
-        unit: 'm',
-        icon: Icons.landscape,
-      ),
+      if (details) ...[
+        MetricTile(
+          label: l10n.steps,
+          value: fmtSteps(wc.steps.round(), estimated: wc.stepsEstimated),
+          icon: Icons.directions_walk,
+        ),
+        MetricTile(
+          label: l10n.pace,
+          value: fmtPace(wc.paceMinPerKm),
+          unit: '/km',
+          icon: Icons.speed,
+        ),
+        MetricTile(
+          label: l10n.elevation,
+          value: wc.elevationM.localized(0),
+          unit: 'm',
+          icon: Icons.landscape,
+        ),
+      ],
     ];
-    return GridView(
-      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 150,
-        mainAxisExtent: 80,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-      ),
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      children: tiles,
+    return Column(
+      children: [
+        GridView(
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 150,
+            mainAxisExtent: 80,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+          ),
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          children: tiles,
+        ),
+        TextButton.icon(
+          icon: Icon(details ? Icons.expand_less : Icons.expand_more),
+          label: Text(details ? l10n.fewerDetails : l10n.moreDetails),
+          onPressed: () => settings.setWorkoutDetails(!details),
+        ),
+      ],
     );
   }
 }
 
+/// One-tap values: speeds, and inclines when the details are open. Fine
+/// adjustment of the speed is in the bottom bar.
 class _Controls extends StatelessWidget {
   final WorkoutController wc;
   const _Controls({required this.wc});
@@ -570,23 +596,19 @@ class _Controls extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AdjustControl(
-          label: l10n.speedMetric,
-          value: wc.targetSpeed.toStringAsFixed(1),
-          onMinus: () => wc.nudgeSpeed(-1),
-          onPlus: () => wc.nudgeSpeed(1),
-        ),
-        const SizedBox(height: 8),
         Wrap(
-          spacing: 6,
-          runSpacing: 6,
+          spacing: 8,
+          runSpacing: 8,
           alignment: WrapAlignment.center,
           children: [
             for (final s in [3.0, 5.0, 6.5, 8.0, 10.0, 12.0])
-              ActionChip(
-                label: Text(s.toStringAsFixed(s % 1 == 0 ? 0 : 1)),
-                onPressed: () => wc.setSpeed(s),
-              ),
+              // Speeds the limit or the treadmill doesn't allow are left out.
+              if (wc.allowedSpeed(s) == s)
+                _QuickButton(
+                  label: s.localized(s % 1 == 0 ? 0 : 1),
+                  semanticLabel: '${s.localized(1)} ${l10n.kmhUnit}',
+                  onPressed: () => _pickSpeed(context, wc, s),
+                ),
           ],
         ),
         if (s.manualInclineEnabled) ...[
@@ -596,7 +618,7 @@ class _Controls extends StatelessWidget {
             child: SwitchListTile(
               secondary: const Icon(Icons.terrain),
               title: Text(
-                l10n.inclineRisersFitted(s.manualInclinePct.toStringAsFixed(1)),
+                l10n.inclineRisersFitted(s.manualInclinePct.localized(1)),
               ),
               subtitle: Text(l10n.inclineCaloriesNote),
               value: s.manualInclineActive,
@@ -607,26 +629,55 @@ class _Controls extends StatelessWidget {
           const SizedBox(height: 12),
           AdjustControl(
             label: l10n.inclinePercentLabel,
-            value: wc.targetIncline.toStringAsFixed(0),
+            value: wc.targetIncline.localized(0),
             onMinus: () => wc.nudgeIncline(-1),
             onPlus: () => wc.nudgeIncline(1),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            alignment: WrapAlignment.center,
-            children: [
-              for (final i in [0.0, 3.0, 6.0, 9.0, 12.0])
-                ActionChip(
-                  label: Text(l10n.percentValue(i.toStringAsFixed(0))),
-                  onPressed: () => wc.setIncline(i),
-                ),
-            ],
-          ),
+          if (s.workoutDetails) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final i in [0.0, 3.0, 6.0, 9.0, 12.0])
+                  _QuickButton(
+                    label: l10n.percentValue(i.localized(0)),
+                    onPressed: () => wc.setIncline(i),
+                  ),
+              ],
+            ),
+          ],
         ],
       ],
     );
   }
+}
+
+/// A preset button big enough (48 x 48) to hit while running.
+class _QuickButton extends StatelessWidget {
+  final String label;
+  final String? semanticLabel;
+  final VoidCallback onPressed;
+  const _QuickButton({
+    required this.label,
+    this.semanticLabel,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+    style: OutlinedButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.standard,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+    ),
+    onPressed: onPressed,
+    child: Text(label, semanticsLabel: semanticLabel),
+  );
 }
 
 /// Slim bar shown above the bottom navigation while a workout runs but its
@@ -649,8 +700,8 @@ class ActiveWorkoutBar extends StatelessWidget {
           RunState.paused => '${fmtDuration(wc.elapsed)} · ${l10n.paused}',
           _ =>
             '${fmtDuration(wc.elapsed)} · '
-                '${wc.speed.toStringAsFixed(1)} ${l10n.kmhUnit} · '
-                '${(wc.distanceM / 1000).toStringAsFixed(2)} km',
+                '${wc.speed.localized(1)} ${l10n.kmhUnit} · '
+                '${(wc.distanceM / 1000).localized(2)} km',
         };
         return Material(
           color: cs.primaryContainer,
@@ -689,7 +740,7 @@ class ActiveWorkoutBar extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (wc.state == RunState.running || paused)
+                  if (wc.state == RunState.running || paused || wc.resuming)
                     IconButton(
                       tooltip: paused ? l10n.resume : l10n.pause,
                       color: cs.onPrimaryContainer,

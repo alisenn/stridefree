@@ -188,7 +188,7 @@ class _RootNavState extends State<RootNav> {
         content: Text(
           '${l10n.recoveryMessage}\n\n'
           '${s.title}\n${fmtDuration(s.durationSec)} · '
-          '${s.distanceKm.toStringAsFixed(2)} km · ${s.kcal.round()} kcal',
+          '${s.distanceKm.localized(2)} km · ${s.kcal.round()} kcal',
         ),
         actions: [
           TextButton(

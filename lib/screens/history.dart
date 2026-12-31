@@ -13,10 +13,10 @@ String fmtDate(DateTime d) =>
     '${d.day} ${monthShort[d.month - 1]} ${d.year} · ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 String _fmtMetric(Metric m, double v) => switch (m) {
-  Metric.distance => '${v.toStringAsFixed(v >= 100 ? 0 : 1)} km',
+  Metric.distance => '${v.localized(v >= 100 ? 0 : 1)} km',
   Metric.time =>
     v >= 120
-        ? '${(v / 60).toStringAsFixed(1)} ${l10n.hoursUnit}'
+        ? '${(v / 60).localized(1)} ${l10n.hoursUnit}'
         : '${v.round()} ${l10n.minutesUnit}',
   Metric.calories => '${v.round()} kcal',
   Metric.count => l10n.workoutsCount(v.round()),
@@ -72,6 +72,23 @@ class _HistoryScreenState extends State<HistoryScreen> {
       );
     }
 
+    if (h.sessions.isEmpty) {
+      // Nothing to add up yet: no wall of zeros.
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.historyStatistics)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Text(
+              l10n.noWorkoutsTitle,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: cs.onSurfaceVariant),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(title: Text(l10n.historyStatistics)),
       body: ListView(
@@ -101,6 +118,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   Row(
                     children: [
                       IconButton(
+                        tooltip: l10n.previousPeriod,
                         icon: const Icon(Icons.chevron_left),
                         onPressed: canGoBack
                             ? () => setState(() => offset--)
@@ -113,16 +131,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               st.title,
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
-                            Text(
-                              _fmtMetric(metric, st.total(metric)),
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(fontWeight: FontWeight.w800),
-                            ),
                             delta(st.total(metric)),
                           ],
                         ),
                       ),
                       IconButton(
+                        tooltip: l10n.nextPeriod,
                         icon: const Icon(Icons.chevron_right),
                         onPressed: offset < 0
                             ? () => setState(() => offset++)
@@ -138,34 +152,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       labels: st.labels,
                       highlight: st.todayIndex,
                       format: (v) => _fmtMetric(metric, v),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 2,
-                      runSpacing: 4,
-                      children: [
-                        for (final m in Metric.values)
-                          ChoiceChip(
-                            labelPadding: const EdgeInsets.symmetric(
-                              horizontal: 3,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 3,
-                              vertical: 8,
-                            ),
-                            label: Text(switch (m) {
-                              Metric.distance => l10n.distance,
-                              Metric.time => l10n.timeMetric,
-                              Metric.calories => l10n.calories,
-                              Metric.count => l10n.count,
-                            }),
-                            selected: metric == m,
-                            onSelected: (_) => setState(() => metric = m),
-                          ),
-                      ],
                     ),
                   ),
                 ],
@@ -184,24 +170,35 @@ class _HistoryScreenState extends State<HistoryScreen> {
             physics: const NeverScrollableScrollPhysics(),
             children: [
               MetricTile(
+                selected: metric == Metric.distance,
+                onTap: () => setState(() => metric = Metric.distance),
                 label: l10n.distance,
-                value: st.km().toStringAsFixed(1),
+                value: st.km().localized(1),
                 unit: 'km',
                 icon: Icons.straighten,
               ),
               MetricTile(
+                selected: metric == Metric.time,
+                onTap: () => setState(() => metric = Metric.time),
                 label: l10n.timeMetric,
-                value: (st.sec() / 3600).toStringAsFixed(1),
-                unit: l10n.hoursUnit,
+                // Minutes until it adds up to hours, so short runs aren't 0.0 h.
+                value: st.sec() < 7200
+                    ? '${(st.sec() / 60).round()}'
+                    : (st.sec() / 3600).localized(1),
+                unit: st.sec() < 7200 ? l10n.minutesUnit : l10n.hoursUnit,
                 icon: Icons.timer,
               ),
               MetricTile(
+                selected: metric == Metric.calories,
+                onTap: () => setState(() => metric = Metric.calories),
                 label: l10n.calories,
-                value: st.kcal().toStringAsFixed(0),
+                value: st.kcal().localized(0),
                 unit: 'kcal',
                 icon: Icons.local_fire_department,
               ),
               MetricTile(
+                selected: metric == Metric.count,
+                onTap: () => setState(() => metric = Metric.count),
                 label: l10n.workouts,
                 value: '${st.count}',
                 icon: Icons.fitness_center,
@@ -239,14 +236,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       label: l10n.longestRun,
                       value: best == null
                           ? '--'
-                          : '${best.distanceKm.toStringAsFixed(2)} km',
+                          : '${best.distanceKm.localized(2)} km',
                     ),
                   ),
                   Expanded(
                     child: _Record(
                       icon: Icons.all_inclusive,
                       label: l10n.total,
-                      value: '${h.totalKm.toStringAsFixed(0)} km',
+                      value: '${h.totalKm.localized(0)} km',
                     ),
                   ),
                 ],
@@ -264,9 +261,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               padding: const EdgeInsets.all(32),
               child: Center(
                 child: Text(
-                  h.sessions.isEmpty
-                      ? l10n.noWorkoutsTitle
-                      : l10n.noWorkoutsPeriod,
+                  l10n.noWorkoutsPeriod,
                   style: TextStyle(color: cs.onSurfaceVariant),
                 ),
               ),
@@ -340,14 +335,57 @@ class _SessionTile extends StatelessWidget {
           child: Icon(Icons.directions_run, color: cs.onPrimaryContainer),
         ),
         title: Text(
-          '${s.distanceKm.toStringAsFixed(2)} km · ${fmtDuration(s.durationSec)}',
+          '${s.distanceKm.localized(2)} km · ${fmtDuration(s.durationSec)}',
         ),
         subtitle: Text('${s.title} · ${fmtDate(s.start)}'),
-        trailing: Text('${s.kcal.toStringAsFixed(0)} kcal'),
+        trailing: Text('${s.kcal.localized(0)} kcal'),
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => SessionDetailScreen(session: s)),
         ),
+      ),
+    );
+  }
+}
+
+/// Asked once, after the first workout: if the treadmill also counts down,
+/// the app's countdown can be skipped.
+class _CountdownPrompt extends StatelessWidget {
+  const _CountdownPrompt();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsStore>();
+    if (settings.appCountdown != null) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(top: 24),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      decoration: BoxDecoration(
+        color: cs.secondaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.countdownPrompt,
+            style: TextStyle(color: cs.onSecondaryContainer),
+          ),
+          OverflowBar(
+            alignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => settings.setAppCountdown(true),
+                child: Text(l10n.keep),
+              ),
+              TextButton(
+                onPressed: () => settings.setAppCountdown(false),
+                child: Text(l10n.turnOffCountdown),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -404,7 +442,7 @@ class SessionDetailScreen extends StatelessWidget {
                 children: [
                   MetricTile(
                     label: l10n.distance,
-                    value: s.distanceKm.toStringAsFixed(2),
+                    value: s.distanceKm.localized(2),
                     unit: 'km',
                     icon: Icons.straighten,
                   ),
@@ -415,7 +453,7 @@ class SessionDetailScreen extends StatelessWidget {
                   ),
                   MetricTile(
                     label: l10n.calories,
-                    value: s.kcal.toStringAsFixed(0),
+                    value: s.kcal.localized(0),
                     unit: 'kcal',
                     icon: Icons.local_fire_department,
                   ),
@@ -428,7 +466,7 @@ class SessionDetailScreen extends StatelessWidget {
                   ),
                   MetricTile(
                     label: l10n.avgSpeed,
-                    value: s.avgSpeed.toStringAsFixed(1),
+                    value: s.avgSpeed.localized(1),
                     unit: l10n.kmhUnit,
                     icon: Icons.speed,
                   ),
@@ -440,7 +478,7 @@ class SessionDetailScreen extends StatelessWidget {
                   ),
                   MetricTile(
                     label: l10n.maxSpeed,
-                    value: s.maxSpeed.toStringAsFixed(1),
+                    value: s.maxSpeed.localized(1),
                     unit: l10n.kmhUnit,
                     icon: Icons.bolt,
                   ),
@@ -458,7 +496,7 @@ class SessionDetailScreen extends StatelessWidget {
                   ),
                   MetricTile(
                     label: l10n.elevation,
-                    value: s.elevationM.toStringAsFixed(0),
+                    value: s.elevationM.localized(0),
                     unit: 'm',
                     icon: Icons.landscape,
                   ),
@@ -489,6 +527,7 @@ class SessionDetailScreen extends StatelessWidget {
                 ),
               ],
               if (isSummary) ...[
+                const _CountdownPrompt(),
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: () => Navigator.of(context).pop(),

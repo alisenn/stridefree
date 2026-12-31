@@ -1,5 +1,8 @@
 // Shared visual components: metric tiles, plus/minus control, charts.
+import 'dart:async';
+
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'l10n.dart';
@@ -31,8 +34,14 @@ class MetricTile extends StatelessWidget {
   final IconData icon;
   final Color? color;
 
+  /// Makes the tile a choice (which value the chart shows).
+  final VoidCallback? onTap;
+  final bool selected;
+
   const MetricTile({
     super.key,
+    this.onTap,
+    this.selected = false,
     required this.label,
     required this.value,
     this.unit,
@@ -43,12 +52,16 @@ class MetricTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Container(
+    final tile = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHigh,
+        color: selected ? cs.secondaryContainer : cs.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(16),
-        border: color != null ? Border.all(color: color!, width: 2) : null,
+        border: color != null
+            ? Border.all(color: color!, width: 2)
+            : onTap != null
+            ? Border.all(color: selected ? cs.primary : cs.outlineVariant)
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -103,6 +116,16 @@ class MetricTile extends StatelessWidget {
         ],
       ),
     );
+    if (onTap == null) return tile;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: tile,
+      ),
+    );
   }
 }
 
@@ -112,10 +135,17 @@ class AdjustControl extends StatelessWidget {
   final String value;
   final VoidCallback onMinus;
   final VoidCallback onPlus;
+
+  /// Small version for forms. Holding its buttons repeats the step; the big
+  /// one, which moves the belt, always takes one step per tap.
   final bool compact;
+
+  /// What screen readers call the value when [label] is only a unit.
+  final String? name;
 
   const AdjustControl({
     super.key,
+    this.name,
     required this.label,
     required this.value,
     required this.onMinus,
@@ -126,15 +156,13 @@ class AdjustControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final size = compact ? 36.0 : 56.0;
-    Widget btn(IconData i, VoidCallback f) => SizedBox(
-      width: size,
-      height: size,
-      child: IconButton.filledTonal(
-        padding: EdgeInsets.zero,
-        onPressed: f,
-        icon: Icon(i, size: compact ? 18 : 28),
-      ),
+    Widget btn(IconData i, String semanticLabel, VoidCallback f) => _StepButton(
+      icon: i,
+      semanticLabel: semanticLabel,
+      size: compact ? 44 : 56,
+      iconSize: compact ? 20 : 28,
+      repeat: compact,
+      onPressed: f,
     );
     return Container(
       padding: EdgeInsets.all(compact ? 4 : 8),
@@ -146,7 +174,7 @@ class AdjustControl extends StatelessWidget {
         mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          btn(Icons.remove, onMinus),
+          btn(Icons.remove, l10n.decreaseValue(name ?? label), onMinus),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Column(
@@ -167,9 +195,74 @@ class AdjustControl extends StatelessWidget {
               ],
             ),
           ),
-          btn(Icons.add, onPlus),
+          btn(Icons.add, l10n.increaseValue(name ?? label), onPlus),
         ],
       ),
+    );
+  }
+}
+
+class _StepButton extends StatefulWidget {
+  final IconData icon;
+  final String semanticLabel;
+  final double size, iconSize;
+  final bool repeat;
+  final VoidCallback onPressed;
+  const _StepButton({
+    required this.icon,
+    required this.semanticLabel,
+    required this.size,
+    required this.iconSize,
+    required this.repeat,
+    required this.onPressed,
+  });
+
+  @override
+  State<_StepButton> createState() => _StepButtonState();
+}
+
+class _StepButtonState extends State<_StepButton> {
+  Timer? _timer;
+
+  void _start() {
+    widget.onPressed();
+    // Reads widget.onPressed on every step: it changes with the value.
+    _timer = Timer.periodic(
+      const Duration(milliseconds: 100),
+      (_) => widget.onPressed(),
+    );
+  }
+
+  void _stop() => _timer?.cancel();
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final button = SizedBox(
+      width: widget.size,
+      height: widget.size,
+      child: IconButton.filledTonal(
+        padding: EdgeInsets.zero,
+        onPressed: widget.onPressed,
+        icon: Icon(
+          widget.icon,
+          size: widget.iconSize,
+          semanticLabel: widget.semanticLabel,
+        ),
+      ),
+    );
+    if (!widget.repeat) return button;
+    return GestureDetector(
+      excludeFromSemantics: true,
+      onLongPressStart: (_) => _start(),
+      onLongPressEnd: (_) => _stop(),
+      onLongPressCancel: _stop,
+      child: button,
     );
   }
 }
@@ -210,7 +303,14 @@ class _ProgramPainter extends CustomPainter {
   final WorkoutProgram p;
   final int? elapsed;
   final Color active, incline, idle;
-  _ProgramPainter(this.p, this.elapsed, this.active, this.incline, this.idle);
+  _ProgramPainter(this.p, this.elapsed, this.active, this.incline, this.idle)
+    : _shape = [
+        for (final s in p.segments) (s.durationSec, s.speed, s.incline),
+      ];
+
+  /// Copy of the values: the editor changes the program in place, so comparing
+  /// the program itself would miss it.
+  final List<(int, double, double)> _shape;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -278,7 +378,7 @@ class _ProgramPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ProgramPainter old) =>
-      old.elapsed != elapsed || old.p != p;
+      old.elapsed != elapsed || !listEquals(old._shape, _shape);
 }
 
 /// Line chart from samples taken every 5 s.
@@ -363,7 +463,7 @@ class SampleLineChart extends StatelessWidget {
                 reservedSize: 34,
                 interval: step,
                 getTitlesWidget: (v, m) => Text(
-                  v.toStringAsFixed(0),
+                  v.localized(0),
                   style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant),
                 ),
               ),
@@ -390,7 +490,7 @@ class SampleLineChart extends StatelessWidget {
               getTooltipItems: (spots) => spots
                   .map(
                     (s) => LineTooltipItem(
-                      '${s.y.toStringAsFixed(1)} $unit',
+                      '${s.y.localized(1)} $unit',
                       TextStyle(color: color, fontWeight: FontWeight.w600),
                     ),
                   )
@@ -492,7 +592,10 @@ class PeriodBarChart extends StatelessWidget {
                       final show =
                           every == 1 ||
                           i == 0 ||
-                          (i + 1) % every == 0 ||
+                          ((i + 1) % every == 0 &&
+                              // Leave room for today's label next to it.
+                              (highlight < 0 ||
+                                  (i - highlight).abs() * 2 >= every)) ||
                           i == highlight;
                       if (!show) return const SizedBox();
                       return Text(

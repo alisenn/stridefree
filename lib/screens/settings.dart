@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../diagnostics.dart';
 import '../l10n.dart';
+import '../models.dart';
 import '../state.dart';
 import '../widgets.dart';
 import 'import.dart';
@@ -24,20 +25,14 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
-          _Section(l10n.language, [
-            _LanguageTile(
-              current: s.language,
-              onChanged: s.setLanguage,
-              enabled: !active,
-            ),
-          ]),
           _Section(l10n.profile, [
             _Row(
               l10n.weight,
               AdjustControl(
                 compact: true,
+                name: l10n.weight,
                 label: 'kg',
-                value: s.weightKg.toStringAsFixed(0),
+                value: s.weightKg.localized(0),
                 onMinus: () =>
                     s.update(weight: (s.weightKg - 1).clamp(30, 250)),
                 onPlus: () => s.update(weight: (s.weightKg + 1).clamp(30, 250)),
@@ -47,8 +42,9 @@ class SettingsScreen extends StatelessWidget {
               l10n.height,
               AdjustControl(
                 compact: true,
+                name: l10n.height,
                 label: 'cm',
-                value: s.heightCm.toStringAsFixed(0),
+                value: s.heightCm.localized(0),
                 onMinus: () =>
                     s.update(height: (s.heightCm - 1).clamp(100, 230)),
                 onPlus: () =>
@@ -59,10 +55,24 @@ class SettingsScreen extends StatelessWidget {
               l10n.age,
               AdjustControl(
                 compact: true,
+                name: l10n.age,
                 label: l10n.yearsUnit,
                 value: '${s.age}',
                 onMinus: () => s.update(age: (s.age - 1).clamp(10, 100)),
                 onPlus: () => s.update(age: (s.age + 1).clamp(10, 100)),
+              ),
+            ),
+            _Row(
+              l10n.weeklyGoal,
+              AdjustControl(
+                compact: true,
+                name: l10n.weeklyGoal,
+                label: 'km',
+                value: s.weeklyGoalKm.localized(0),
+                onMinus: () =>
+                    s.update(weekly: (s.weeklyGoalKm - 1).clamp(1, 300)),
+                onPlus: () =>
+                    s.update(weekly: (s.weeklyGoalKm + 1).clamp(1, 300)),
               ),
             ),
             Text(
@@ -70,27 +80,14 @@ class SettingsScreen extends StatelessWidget {
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
             ),
           ]),
-          _Section(l10n.goals, [
-            _Row(
-              l10n.weeklyGoal,
-              AdjustControl(
-                compact: true,
-                label: 'km',
-                value: s.weeklyGoalKm.toStringAsFixed(0),
-                onMinus: () =>
-                    s.update(weekly: (s.weeklyGoalKm - 1).clamp(1, 300)),
-                onPlus: () =>
-                    s.update(weekly: (s.weeklyGoalKm + 1).clamp(1, 300)),
-              ),
-            ),
-          ]),
           _Section(l10n.safetyControl, [
             _Row(
               l10n.speedLimit,
               AdjustControl(
                 compact: true,
+                name: l10n.speedLimit,
                 label: l10n.kmhUnit,
-                value: s.speedLimit.toStringAsFixed(0),
+                value: s.speedLimit.localized(0),
                 onMinus: () => s.update(limit: (s.speedLimit - 1).clamp(3, 25)),
                 onPlus: () => s.update(limit: (s.speedLimit + 1).clamp(3, 25)),
               ),
@@ -98,10 +95,10 @@ class SettingsScreen extends StatelessWidget {
             _Row(
               l10n.speedStep,
               SegmentedButton<double>(
-                segments: const [
-                  ButtonSegment(value: 0.1, label: Text('0.1')),
-                  ButtonSegment(value: 0.5, label: Text('0.5')),
-                  ButtonSegment(value: 1.0, label: Text('1.0')),
+                segments: [
+                  ButtonSegment(value: 0.1, label: Text(0.1.localized(1))),
+                  ButtonSegment(value: 0.5, label: Text(0.5.localized(1))),
+                  ButtonSegment(value: 1.0, label: Text(1.0.localized(1))),
                 ],
                 showSelectedIcon: false,
                 selected: {s.speedStep},
@@ -118,49 +115,12 @@ class SettingsScreen extends StatelessWidget {
               onChanged: s.setAppCountdown,
             ),
           ]),
-          _Section(l10n.heartRateZones, [
-            for (var z = 1; z <= 5; z++)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  radius: 8,
-                  backgroundColor: zoneColors[z],
-                ),
-                title: Text(l10n.zoneRow(z, zoneNames[z])),
-                trailing: Text(
-                  '${(s.maxHr * (0.4 + z * 0.1)).round()}–${(s.maxHr * (0.5 + z * 0.1)).round()} bpm',
-                ),
-              ),
-          ]),
-          _Section(l10n.manualIncline, [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.myTreadmillHasManualIncline),
-              subtitle: Text(l10n.manualInclineSwitchHelp),
-              value: s.manualInclineEnabled,
-              onChanged: (v) => s.setManualIncline(enabled: v),
+          _Section(l10n.language, [
+            _LanguageTile(
+              current: s.language,
+              onChanged: s.setLanguage,
+              enabled: !active,
             ),
-            if (s.manualInclineEnabled) ...[
-              _Row(
-                l10n.inclineLabel,
-                AdjustControl(
-                  compact: true,
-                  label: '%',
-                  value: s.manualInclinePct.toStringAsFixed(1),
-                  onMinus: () => s.setManualIncline(
-                    pct: (s.manualInclinePct - 0.5).clamp(0.5, 15),
-                  ),
-                  onPlus: () => s.setManualIncline(
-                    pct: (s.manualInclinePct + 0.5).clamp(0.5, 15),
-                  ),
-                ),
-              ),
-              Text(
-                l10n.manualInclineHelp,
-                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-              ),
-            ],
           ]),
           _Section(l10n.myData, [
             ListTile(
@@ -178,22 +138,84 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ]),
-          _Section(l10n.fitshowTreadmills, [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.treadmillSpeedMiles),
-              subtitle: Text(l10n.fitshowMilesHelp),
-              value: s.fitshowMiles,
-              onChanged: (v) => s.setFitShow(miles: v),
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Card(
+              clipBehavior: Clip.antiAlias,
+              child: ExpansionTile(
+                shape: const Border(),
+                title: Text(l10n.advanced),
+                subtitle: Text(l10n.advancedHelp),
+                childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                children: [
+                  _Section(l10n.manualIncline, [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.myTreadmillHasManualIncline),
+                      subtitle: Text(l10n.manualInclineSwitchHelp),
+                      value: s.manualInclineEnabled,
+                      onChanged: (v) => s.setManualIncline(enabled: v),
+                    ),
+                    if (s.manualInclineEnabled) ...[
+                      _Row(
+                        l10n.inclineLabel,
+                        AdjustControl(
+                          compact: true,
+                          name: l10n.inclineLabel,
+                          label: '%',
+                          value: s.manualInclinePct.localized(1),
+                          onMinus: () => s.setManualIncline(
+                            pct: (s.manualInclinePct - 0.5).clamp(0.5, 15),
+                          ),
+                          onPlus: () => s.setManualIncline(
+                            pct: (s.manualInclinePct + 0.5).clamp(0.5, 15),
+                          ),
+                        ),
+                      ),
+                      Text(
+                        l10n.manualInclineHelp,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ]),
+                  _Section(l10n.fitshowTreadmills, [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.treadmillSpeedMiles),
+                      subtitle: Text(l10n.fitshowMilesHelp),
+                      value: s.fitshowMiles,
+                      onChanged: (v) => s.setFitShow(miles: v),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.preferFitShowProtocol),
+                      subtitle: Text(l10n.useFitShowIfTreadmillSupports),
+                      value: s.preferFitShow,
+                      onChanged: (v) => s.setFitShow(prefer: v),
+                    ),
+                  ]),
+                  _Section(l10n.heartRateZones, [
+                    for (var z = 1; z <= 5; z++)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: CircleAvatar(
+                          radius: 8,
+                          backgroundColor: zoneColors[z],
+                        ),
+                        title: Text(l10n.zoneRow(z, zoneNames[z])),
+                        trailing: Text(
+                          '${(s.maxHr * (0.4 + z * 0.1)).round()}–${(s.maxHr * (0.5 + z * 0.1)).round()} bpm',
+                        ),
+                      ),
+                  ]),
+                ],
+              ),
             ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.preferFitShowProtocol),
-              subtitle: Text(l10n.useFitShowIfTreadmillSupports),
-              value: s.preferFitShow,
-              onChanged: (v) => s.setFitShow(prefer: v),
-            ),
-          ]),
+          ),
           if (!kIsWeb) _Section(l10n.diagnostics, const [_DiagnosticsCard()]),
           _Section(l10n.about, [
             Text(

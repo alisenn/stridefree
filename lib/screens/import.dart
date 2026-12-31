@@ -113,7 +113,7 @@ class _ImportScreenState extends State<ImportScreen> {
                   Text(
                     l10n.importSelectionSummary(
                       chosen.length,
-                      km.toStringAsFixed(1),
+                      km.localized(1),
                       dates.isEmpty
                           ? ''
                           : '\n${d(dates.first)} – ${d(dates.last)}',

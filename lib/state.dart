@@ -31,6 +31,15 @@ class SettingsStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether the workout screen also shows steps, pace, elevation and incline
+  /// presets. The choice is remembered.
+  bool workoutDetails = prefs.getBool('workoutDetails') ?? false;
+
+  void setWorkoutDetails(bool v) {
+    prefs.setBool('workoutDetails', workoutDetails = v);
+    notifyListeners();
+  }
+
   int age = prefs.getInt('age') ?? 30;
   double speedLimit = prefs.getDouble('speedLimit') ?? 16;
   double speedStep = prefs.getDouble('speedStep') ?? 0.5;
@@ -537,6 +546,17 @@ class WorkoutController extends ChangeNotifier {
   // iOS suspends the app in the background (no Bluetooth background mode).
   // On return, the gap is made up from the treadmill's own counters.
   static const _gapThreshold = 15.0; // s
+
+  /// Shorter workouts are not saved to the history.
+  static const minSavedSec = 20;
+
+  /// Raising the target by more than this (km/h) in one tap needs a second,
+  /// confirming tap. See [isBigSpeedUp].
+  static const maxUnconfirmedSpeedUp = 2.0;
+
+  /// The current countdown resumes a paused workout (it doesn't start one).
+  bool resuming = false;
+  Timer? _resumeTimer;
   double _pendingGap = 0; // suspended time waiting to be made up
   double _lastV = 0, _lastInc = 0; // speed/incline before suspension
   int? _lastDeviceSteps;
@@ -665,6 +685,8 @@ class WorkoutController extends ChangeNotifier {
     pausedByDisconnect = false;
     beltNotMoving = false;
     _kickUntil = null;
+    _resumeTimer?.cancel();
+    resuming = false;
   }
 
   Future<void> _startRunning() async {
@@ -851,7 +873,7 @@ class WorkoutController extends ChangeNotifier {
       _autosave();
       WorkoutBackground.update(
         title,
-        '${fmtDuration(elapsed)} · ${(distanceM / 1000).toStringAsFixed(2)} km · ${kcal.round()} kcal',
+        '${fmtDuration(elapsed)} · ${(distanceM / 1000).localized(2)} km · ${kcal.round()} kcal',
       );
     }
 
@@ -978,14 +1000,29 @@ class WorkoutController extends ChangeNotifier {
     }
   }
 
+  /// [v] limited to what the treadmill can do and the safety speed limit.
+  double allowedSpeed(double v) {
+    final t = dev.treadmill;
+    final max = t == null || settings.speedLimit < t.maxSpeed
+        ? settings.speedLimit
+        : t.maxSpeed;
+    final min = t == null || t.minSpeed > max ? 0.0 : t.minSpeed;
+    return double.parse(v.clamp(min, max).toStringAsFixed(1));
+  }
+
+  /// Whether going to [v] speeds the belt up so much that a mistaken tap could
+  /// throw the runner off balance. Slowing down is never held back.
+  bool isBigSpeedUp(double v) =>
+      allowedSpeed(v) - targetSpeed > maxUnconfirmedSpeedUp;
+
+  /// While paused (or counting down to resume) only the target changes: the
+  /// treadmill gets it when the workout resumes.
   Future<void> setSpeed(double v) async {
     final t = dev.treadmill;
     if (t == null) return;
-    final lim = settings.speedLimit < t.maxSpeed
-        ? settings.speedLimit
-        : t.maxSpeed;
-    targetSpeed = double.parse(v.clamp(t.minSpeed, lim).toStringAsFixed(1));
+    targetSpeed = allowedSpeed(v);
     notifyListeners();
+    if (state == RunState.paused || resuming) return;
     await t.setSpeed(targetSpeed);
   }
 
@@ -1003,6 +1040,8 @@ class WorkoutController extends ChangeNotifier {
   void nudgeIncline(int dir) => setIncline(targetIncline + dir);
 
   /// Pause / resume. Can't resume if the treadmill isn't connected (returns false).
+  /// Resuming counts down like the start does, unless the app's countdown is
+  /// turned off; calling this again during the countdown goes back to paused.
   Future<bool> togglePause() async {
     final t = dev.treadmill;
     if (state == RunState.running) {
@@ -1013,19 +1052,61 @@ class WorkoutController extends ChangeNotifier {
       await t?.pause();
       return true;
     }
+    if (resuming) {
+      _backToPaused();
+      return true;
+    }
     if (state == RunState.paused) {
       if (t == null) return false;
-      pausedByDisconnect = false;
-      state = RunState.running;
-      _resumeClock();
-      _armKick();
+      if (settings.appCountdown == false) {
+        await _resumeRunning(t);
+        return true;
+      }
+      resuming = true;
+      state = RunState.countdown;
+      countdown = 3;
       notifyListeners();
-      await t.start();
-      await t.setSpeed(targetSpeed);
-      if (targetIncline != 0) await t.setIncline(targetIncline);
+      _resumeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        final t = dev.treadmill;
+        if (t == null) {
+          // The connection dropped during the countdown: stay paused.
+          pausedByDisconnect = true;
+          _backToPaused();
+          return;
+        }
+        countdown--;
+        HapticFeedback.mediumImpact();
+        if (countdown > 0) {
+          notifyListeners();
+          return;
+        }
+        _resumeTimer?.cancel();
+        resuming = false;
+        unawaited(_resumeRunning(t));
+      });
       return true;
     }
     return false;
+  }
+
+  void _backToPaused() {
+    _resumeTimer?.cancel();
+    resuming = false;
+    state = RunState.paused;
+    notifyListeners();
+  }
+
+  Future<void> _resumeRunning(Treadmill t) async {
+    pausedByDisconnect = false;
+    state = RunState.running;
+    _resumeClock();
+    _armKick();
+    notifyListeners();
+    await t.start();
+    // Paused or finished meanwhile: don't get the belt moving again.
+    if (state != RunState.running) return;
+    await t.setSpeed(targetSpeed);
+    if (targetIncline != 0) await t.setIncline(targetIncline);
   }
 
   WorkoutSession? _snapshot() {
@@ -1064,13 +1145,15 @@ class WorkoutController extends ChangeNotifier {
     if (state == RunState.idle) return null;
     if (state == RunState.running) _pauseClock();
     _timer?.cancel();
+    _resumeTimer?.cancel();
+    resuming = false;
     _dataSub?.cancel();
     dev.keepAlive = false;
     dev.treadmill?.stop();
     WakelockPlus.disable().catchError((_) {});
     WorkoutBackground.stop();
     WorkoutSession? s;
-    if (elapsed >= 20) {
+    if (elapsed >= minSavedSec) {
       s = _snapshot();
       if (s != null) history.add(s);
     }
@@ -1097,7 +1180,7 @@ class WorkoutController extends ChangeNotifier {
       final s = WorkoutSession.fromJson(
         Map<String, dynamic>.from(jsonDecode(raw) as Map),
       );
-      return s.durationSec >= 20 ? s : null;
+      return s.durationSec >= minSavedSec ? s : null;
     } catch (_) {
       return null;
     }
@@ -1114,6 +1197,7 @@ class WorkoutController extends ChangeNotifier {
   void dispose() {
     _lifecycle.dispose();
     _timer?.cancel();
+    _resumeTimer?.cancel();
     _dataSub?.cancel();
     super.dispose();
   }
