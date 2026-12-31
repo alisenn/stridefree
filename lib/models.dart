@@ -107,9 +107,9 @@ class Goal {
 
   String get label => switch (type) {
     GoalType.none => l10n.free,
-    GoalType.time => '${value.toStringAsFixed(0)} ${l10n.minutesUnit}',
-    GoalType.distance => '${value.toStringAsFixed(1)} km',
-    GoalType.calories => '${value.toStringAsFixed(0)} kcal',
+    GoalType.time => '${value.localized(0)} ${l10n.minutesUnit}',
+    GoalType.distance => '${value.localized(1)} km',
+    GoalType.calories => '${value.localized(0)} kcal',
   };
 }
 
@@ -218,6 +218,18 @@ String fmtSteps(int steps, {bool estimated = false}) {
 }
 
 // ---------- Formatting helpers ----------
+
+extension LocalizedNumber on num {
+  /// Like [toStringAsFixed], with the separators of the app language
+  /// (6.4 in English, 6,4 in Turkish and Spanish). For display only: files
+  /// and commands keep using [toStringAsFixed].
+  String localized(int digits) {
+    final f = NumberFormat.decimalPattern(l10n.localeName)
+      ..minimumFractionDigits = digits
+      ..maximumFractionDigits = digits;
+    return f.format(this);
+  }
+}
 
 String fmtDuration(int sec) {
   final h = sec ~/ 3600, m = (sec % 3600) ~/ 60, s = sec % 60;

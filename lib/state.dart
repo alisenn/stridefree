@@ -873,7 +873,7 @@ class WorkoutController extends ChangeNotifier {
       _autosave();
       WorkoutBackground.update(
         title,
-        '${fmtDuration(elapsed)} · ${(distanceM / 1000).toStringAsFixed(2)} km · ${kcal.round()} kcal',
+        '${fmtDuration(elapsed)} · ${(distanceM / 1000).localized(2)} km · ${kcal.round()} kcal',
       );
     }
 

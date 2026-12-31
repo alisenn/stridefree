@@ -1,4 +1,6 @@
 // Programs: preset workouts + unlimited custom program editor.
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -73,7 +75,7 @@ class _ProgramCard extends StatelessWidget {
                   Text(
                     l10n.programDurationKm(
                       (p.totalSec / 60).round(),
-                      p.estimatedKm.toStringAsFixed(1),
+                      p.estimatedKm.localized(1),
                     ),
                     style: TextStyle(color: cs.onSurfaceVariant),
                   ),
@@ -130,13 +132,11 @@ void _showDetail(BuildContext context, WorkoutProgram p) {
                   ),
                   Chip(
                     avatar: const Icon(Icons.straighten, size: 16),
-                    label: Text('~${p.estimatedKm.toStringAsFixed(1)} km'),
+                    label: Text('~${p.estimatedKm.localized(1)} km'),
                   ),
                   Chip(
                     avatar: const Icon(Icons.bolt, size: 16),
-                    label: Text(
-                      l10n.maxSpeedValue(p.maxSpeed.toStringAsFixed(1)),
-                    ),
+                    label: Text(l10n.maxSpeedValue(p.maxSpeed.localized(1))),
                   ),
                   Chip(
                     avatar: const Icon(Icons.view_week, size: 16),
@@ -172,10 +172,19 @@ void _showDetail(BuildContext context, WorkoutProgram p) {
                   if (!p.builtIn) ...[
                     const SizedBox(width: 8),
                     IconButton.outlined(
+                      tooltip: l10n.delete,
                       icon: const Icon(Icons.delete_outline),
-                      onPressed: () {
-                        context.read<ProgramStore>().remove(p.id);
-                        Navigator.pop(c);
+                      onPressed: () async {
+                        final store = context.read<ProgramStore>();
+                        final ok = await _confirm(
+                          c,
+                          title: l10n.deleteProgram,
+                          body: p.name,
+                          action: l10n.delete,
+                        );
+                        if (!ok) return;
+                        store.remove(p.id);
+                        if (c.mounted) Navigator.pop(c);
                       },
                     ),
                   ],
@@ -188,6 +197,31 @@ void _showDetail(BuildContext context, WorkoutProgram p) {
     },
   );
 }
+
+Future<bool> _confirm(
+  BuildContext context, {
+  required String title,
+  required String body,
+  required String action,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    ) ??
+    false;
 
 void _openEditor(BuildContext context, WorkoutProgram? source) {
   final WorkoutProgram draft;
@@ -234,6 +268,67 @@ class _ProgramEditorState extends State<ProgramEditor> {
   );
   WorkoutProgram get p => widget.draft;
 
+  /// The segment whose controls are open; the others are one-line summaries.
+  Segment? _open;
+
+  late final String _original = _contents();
+  bool get _dirty => _contents() != _original;
+
+  String _contents() => jsonEncode([
+    name.text,
+    desc.text,
+    for (final s in p.segments) s.toJson(),
+  ]);
+
+  @override
+  void initState() {
+    super.initState();
+    _original; // remember the starting point before anything is edited
+    name.addListener(_onText);
+    desc.addListener(_onText);
+  }
+
+  void _onText() => setState(() {});
+
+  @override
+  void dispose() {
+    name.dispose();
+    desc.dispose();
+    super.dispose();
+  }
+
+  Future<void> _confirmDiscard() async {
+    final ok = await _confirm(
+      context,
+      title: l10n.discardChanges,
+      body: l10n.discardChangesBody,
+      action: l10n.discard,
+    );
+    if (ok && mounted) Navigator.pop(context);
+  }
+
+  void _removeSegment(int i) {
+    final removed = p.segments[i];
+    setState(() => p.segments.removeAt(i));
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          content: Text(l10n.segmentDeleted),
+          action: SnackBarAction(
+            label: l10n.undo,
+            onPressed: () {
+              if (!mounted) return;
+              setState(
+                () => p.segments.insert(i.clamp(0, p.segments.length), removed),
+              );
+            },
+          ),
+        ),
+      );
+  }
+
   void _save() {
     p.name = name.text.trim().isEmpty ? l10n.myProgram : name.text.trim();
     p.description = desc.text.trim();
@@ -259,6 +354,16 @@ class _ProgramEditorState extends State<ProgramEditor> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmDiscard();
+      },
+      child: _editor(cs),
+    );
+  }
+
+  Widget _editor(ColorScheme cs) {
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.editProgram),
@@ -282,7 +387,7 @@ class _ProgramEditorState extends State<ProgramEditor> {
           Text(
             l10n.programTotal(
               fmtDuration(p.totalSec),
-              p.estimatedKm.toStringAsFixed(2),
+              p.estimatedKm.localized(2),
             ),
             style: TextStyle(color: cs.onSurfaceVariant),
           ),
@@ -293,81 +398,108 @@ class _ProgramEditorState extends State<ProgramEditor> {
                 padding: const EdgeInsets.all(8),
                 child: Column(
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          l10n.segmentTitle(i + 1),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                    ListTile(
+                      dense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                      title: Text(
+                        l10n.segmentSummary(
+                          i + 1,
+                          fmtDuration(p.segments[i].durationSec),
+                          p.segments[i].speed.localized(1),
+                          p.segments[i].incline.round(),
                         ),
-                        const Spacer(),
-                        IconButton(
-                          tooltip: l10n.duplicate,
-                          icon: const Icon(Icons.copy, size: 20),
-                          onPressed: () => setState(
-                            () =>
-                                p.segments.insert(i + 1, p.segments[i].copy()),
-                          ),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
                         ),
-                        IconButton(
-                          tooltip: l10n.delete,
-                          icon: const Icon(Icons.delete_outline, size: 20),
-                          onPressed: p.segments.length > 1
-                              ? () => setState(() => p.segments.removeAt(i))
-                              : null,
-                        ),
-                      ],
+                      ),
+                      trailing: Icon(
+                        _open == p.segments[i]
+                            ? Icons.expand_less
+                            : Icons.expand_more,
+                      ),
+                      onTap: () => setState(
+                        () => _open = _open == p.segments[i]
+                            ? null
+                            : p.segments[i],
+                      ),
                     ),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        AdjustControl(
-                          compact: true,
-                          label: l10n.timeLabel,
-                          value: fmtDuration(p.segments[i].durationSec),
-                          onMinus: () => setState(() {
-                            final s = p.segments[i];
-                            s.durationSec =
-                                (s.durationSec -
-                                        (s.durationSec > 120 ? 60 : 15))
-                                    .clamp(15, 7200);
-                          }),
-                          onPlus: () => setState(() {
-                            final s = p.segments[i];
-                            s.durationSec =
-                                (s.durationSec +
-                                        (s.durationSec >= 120 ? 60 : 15))
-                                    .clamp(15, 7200);
-                          }),
-                        ),
-                        AdjustControl(
-                          compact: true,
-                          label: l10n.kmhUnit,
-                          value: p.segments[i].speed.toStringAsFixed(1),
-                          onMinus: () => setState(
-                            () => p.segments[i].speed =
-                                (p.segments[i].speed - 0.5).clamp(1.0, 20.0),
+                    if (_open == p.segments[i]) ...[
+                      Row(
+                        children: [
+                          const Spacer(),
+                          IconButton(
+                            tooltip: l10n.duplicate,
+                            icon: const Icon(Icons.copy, size: 20),
+                            onPressed: () => setState(
+                              () => p.segments.insert(
+                                i + 1,
+                                p.segments[i].copy(),
+                              ),
+                            ),
                           ),
-                          onPlus: () => setState(
-                            () => p.segments[i].speed =
-                                (p.segments[i].speed + 0.5).clamp(1.0, 20.0),
+                          IconButton(
+                            tooltip: l10n.delete,
+                            icon: const Icon(Icons.delete_outline, size: 20),
+                            onPressed: p.segments.length > 1
+                                ? () => _removeSegment(i)
+                                : null,
                           ),
-                        ),
-                        AdjustControl(
-                          compact: true,
-                          label: l10n.inclineShort,
-                          value: p.segments[i].incline.toStringAsFixed(0),
-                          onMinus: () => setState(
-                            () => p.segments[i].incline =
-                                (p.segments[i].incline - 1).clamp(0.0, 15.0),
+                        ],
+                      ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          AdjustControl(
+                            compact: true,
+                            label: l10n.timeLabel,
+                            value: fmtDuration(p.segments[i].durationSec),
+                            onMinus: () => setState(() {
+                              final s = p.segments[i];
+                              s.durationSec =
+                                  (s.durationSec -
+                                          (s.durationSec > 120 ? 60 : 15))
+                                      .clamp(15, 7200);
+                            }),
+                            onPlus: () => setState(() {
+                              final s = p.segments[i];
+                              s.durationSec =
+                                  (s.durationSec +
+                                          (s.durationSec >= 120 ? 60 : 15))
+                                      .clamp(15, 7200);
+                            }),
                           ),
-                          onPlus: () => setState(
-                            () => p.segments[i].incline =
-                                (p.segments[i].incline + 1).clamp(0.0, 15.0),
+                          AdjustControl(
+                            compact: true,
+                            name: l10n.speedMetric,
+                            label: l10n.kmhUnit,
+                            value: p.segments[i].speed.localized(1),
+                            onMinus: () => setState(
+                              () => p.segments[i].speed =
+                                  (p.segments[i].speed - 0.5).clamp(1.0, 20.0),
+                            ),
+                            onPlus: () => setState(
+                              () => p.segments[i].speed =
+                                  (p.segments[i].speed + 0.5).clamp(1.0, 20.0),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
+                          AdjustControl(
+                            compact: true,
+                            label: l10n.inclineShort,
+                            value: p.segments[i].incline.localized(0),
+                            onMinus: () => setState(
+                              () => p.segments[i].incline =
+                                  (p.segments[i].incline - 1).clamp(0.0, 15.0),
+                            ),
+                            onPlus: () => setState(
+                              () => p.segments[i].incline =
+                                  (p.segments[i].incline + 1).clamp(0.0, 15.0),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -379,13 +511,12 @@ class _ProgramEditorState extends State<ProgramEditor> {
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.add),
                   label: Text(l10n.addSegment),
-                  onPressed: () => setState(
-                    () => p.segments.add(
-                      p.segments.isEmpty
-                          ? Segment(durationSec: 300, speed: 5)
-                          : p.segments.last.copy(),
-                    ),
-                  ),
+                  onPressed: () => setState(() {
+                    _open = p.segments.isEmpty
+                        ? Segment(durationSec: 300, speed: 5)
+                        : p.segments.last.copy();
+                    p.segments.add(_open!);
+                  }),
                 ),
               ),
               const SizedBox(width: 8),
@@ -433,6 +564,7 @@ class _IntervalDialogState extends State<_IntervalDialog> {
           row(
             l10n.repeats,
             AdjustControl(
+              name: l10n.repeats,
               compact: true,
               label: l10n.repsUnit,
               value: '$reps',
@@ -443,9 +575,10 @@ class _IntervalDialogState extends State<_IntervalDialog> {
           row(
             l10n.fast,
             AdjustControl(
+              name: l10n.fast,
               compact: true,
               label: l10n.kmhUnit,
-              value: fast.toStringAsFixed(1),
+              value: fast.localized(1),
               onMinus: () =>
                   setState(() => fast = (fast - 0.5).clamp(1.0, 20.0)),
               onPlus: () =>
@@ -455,6 +588,7 @@ class _IntervalDialogState extends State<_IntervalDialog> {
           row(
             l10n.fastTime,
             AdjustControl(
+              name: l10n.fastTime,
               compact: true,
               label: l10n.secondsUnit,
               value: '$fastSec',
@@ -467,9 +601,10 @@ class _IntervalDialogState extends State<_IntervalDialog> {
           row(
             l10n.slow,
             AdjustControl(
+              name: l10n.slow,
               compact: true,
               label: l10n.kmhUnit,
-              value: slow.toStringAsFixed(1),
+              value: slow.localized(1),
               onMinus: () =>
                   setState(() => slow = (slow - 0.5).clamp(1.0, 20.0)),
               onPlus: () =>
@@ -479,6 +614,7 @@ class _IntervalDialogState extends State<_IntervalDialog> {
           row(
             l10n.slowTime,
             AdjustControl(
+              name: l10n.slowTime,
               compact: true,
               label: l10n.secondsUnit,
               value: '$slowSec',

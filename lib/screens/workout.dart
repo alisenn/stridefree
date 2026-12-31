@@ -61,7 +61,7 @@ void _pickSpeed(BuildContext context, WorkoutController wc, double v) {
       behavior: SnackBarBehavior.floating,
       duration: const Duration(seconds: 5),
       persist: false,
-      content: Text(l10n.speedUpQuestion(wc.allowedSpeed(v).toString())),
+      content: Text(l10n.speedUpQuestion(wc.allowedSpeed(v).localized(1))),
       action: SnackBarAction(
         label: l10n.speedUpConfirm,
         // Paused or finished meanwhile: the question no longer applies.
@@ -254,9 +254,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                           Text(
                             next != null
                                 ? l10n.nextSegment(
-                                    wc
-                                        .allowedSpeed(next.speed)
-                                        .toStringAsFixed(1),
+                                    wc.allowedSpeed(next.speed).localized(1),
                                     next.incline.round(),
                                     fmtDuration(wc.segmentRemaining),
                                   )
@@ -365,10 +363,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                       Expanded(
                         child: _Hero(
                           label: l10n.speedHero,
-                          value: wc.speed.toStringAsFixed(1),
-                          sub: l10n.speedTarget(
-                            wc.targetSpeed.toStringAsFixed(1),
-                          ),
+                          value: wc.speed.localized(1),
+                          sub: l10n.speedTarget(wc.targetSpeed.localized(1)),
                           color: cs.primary,
                         ),
                       ),
@@ -404,7 +400,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
               children: [
                 AdjustControl(
                   label: l10n.speedMetric,
-                  value: wc.targetSpeed.toStringAsFixed(1),
+                  value: wc.targetSpeed.localized(1),
                   onMinus: () => wc.nudgeSpeed(-1),
                   onPlus: () => wc.nudgeSpeed(1),
                 ),
@@ -525,13 +521,13 @@ class _Metrics extends StatelessWidget {
     final tiles = [
       MetricTile(
         label: l10n.distance,
-        value: (wc.distanceM / 1000).toStringAsFixed(2),
+        value: (wc.distanceM / 1000).localized(2),
         unit: 'km',
         icon: Icons.straighten,
       ),
       MetricTile(
         label: l10n.calories,
-        value: wc.kcal.toStringAsFixed(0),
+        value: wc.kcal.localized(0),
         unit: 'kcal',
         icon: Icons.local_fire_department,
       ),
@@ -558,7 +554,7 @@ class _Metrics extends StatelessWidget {
         ),
         MetricTile(
           label: l10n.elevation,
-          value: wc.elevationM.toStringAsFixed(0),
+          value: wc.elevationM.localized(0),
           unit: 'm',
           icon: Icons.landscape,
         ),
@@ -609,8 +605,8 @@ class _Controls extends StatelessWidget {
               // Speeds the limit or the treadmill doesn't allow are left out.
               if (wc.allowedSpeed(s) == s)
                 _QuickButton(
-                  label: s.toStringAsFixed(s % 1 == 0 ? 0 : 1),
-                  semanticLabel: '${s.toStringAsFixed(1)} ${l10n.kmhUnit}',
+                  label: s.localized(s % 1 == 0 ? 0 : 1),
+                  semanticLabel: '${s.localized(1)} ${l10n.kmhUnit}',
                   onPressed: () => _pickSpeed(context, wc, s),
                 ),
           ],
@@ -622,7 +618,7 @@ class _Controls extends StatelessWidget {
             child: SwitchListTile(
               secondary: const Icon(Icons.terrain),
               title: Text(
-                l10n.inclineRisersFitted(s.manualInclinePct.toStringAsFixed(1)),
+                l10n.inclineRisersFitted(s.manualInclinePct.localized(1)),
               ),
               subtitle: Text(l10n.inclineCaloriesNote),
               value: s.manualInclineActive,
@@ -633,7 +629,7 @@ class _Controls extends StatelessWidget {
           const SizedBox(height: 12),
           AdjustControl(
             label: l10n.inclinePercentLabel,
-            value: wc.targetIncline.toStringAsFixed(0),
+            value: wc.targetIncline.localized(0),
             onMinus: () => wc.nudgeIncline(-1),
             onPlus: () => wc.nudgeIncline(1),
           ),
@@ -646,7 +642,7 @@ class _Controls extends StatelessWidget {
               children: [
                 for (final i in [0.0, 3.0, 6.0, 9.0, 12.0])
                   _QuickButton(
-                    label: l10n.percentValue(i.toStringAsFixed(0)),
+                    label: l10n.percentValue(i.localized(0)),
                     onPressed: () => wc.setIncline(i),
                   ),
               ],
@@ -675,6 +671,7 @@ class _QuickButton extends StatelessWidget {
       minimumSize: const Size(48, 48),
       padding: const EdgeInsets.symmetric(horizontal: 6),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.standard,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
     ),
@@ -703,8 +700,8 @@ class ActiveWorkoutBar extends StatelessWidget {
           RunState.paused => '${fmtDuration(wc.elapsed)} · ${l10n.paused}',
           _ =>
             '${fmtDuration(wc.elapsed)} · '
-                '${wc.speed.toStringAsFixed(1)} ${l10n.kmhUnit} · '
-                '${(wc.distanceM / 1000).toStringAsFixed(2)} km',
+                '${wc.speed.localized(1)} ${l10n.kmhUnit} · '
+                '${(wc.distanceM / 1000).localized(2)} km',
         };
         return Material(
           color: cs.primaryContainer,

@@ -110,7 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             style: TextStyle(color: cs.onSurfaceVariant),
                           ),
                           Text(
-                            '${weekKm.toStringAsFixed(1)} / ${settings.weeklyGoalKm.toStringAsFixed(0)} km',
+                            '${weekKm.localized(1)} / ${settings.weeklyGoalKm.localized(0)} km',
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                           const SizedBox(height: 4),
@@ -171,6 +171,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
               showSelectedIcon: false,
+              // Room for longer languages, so no word breaks on small phones.
+              style: const ButtonStyle(
+                padding: WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(horizontal: 4),
+                ),
+              ),
               selected: {goalType},
               onSelectionChanged: (s) => setState(() => goalType = s.first),
             ),
@@ -249,7 +255,7 @@ class _GoalSlider extends StatelessWidget {
         SizedBox(
           width: 84,
           child: Text(
-            '${type == GoalType.distance ? value.toStringAsFixed(1) : value.toStringAsFixed(0)} $unit',
+            '${type == GoalType.distance ? value.localized(1) : value.localized(0)} $unit',
             textAlign: TextAlign.end,
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
@@ -282,15 +288,25 @@ class _DeviceCard extends StatelessWidget {
                 color: t != null ? cs.onPrimary : cs.onSurfaceVariant,
               ),
             ),
-            title: Text(t?.name ?? l10n.noTreadmillConnected),
-            subtitle: Text(
-              t == null
-                  ? l10n.supportedTreadmills
-                  : l10n.treadmillSummary(
-                      (dev.last.speedKmh ?? 0).toStringAsFixed(1),
-                      t.maxSpeed.toStringAsFixed(0),
-                      t.supportsIncline ? t.maxIncline.round() : 0,
-                    ),
+            title: Text(
+              t?.name ?? l10n.noTreadmillConnected,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            // As tall as the longer text: the buttons below must not move when
+            // the treadmill connects, or a tap could land on Start.
+            subtitle: IndexedStack(
+              index: t == null ? 0 : 1,
+              children: [
+                Text(l10n.supportedTreadmills),
+                Text(
+                  l10n.treadmillSummary(
+                    (dev.last.speedKmh ?? 0).localized(1),
+                    (t?.maxSpeed ?? 0).localized(0),
+                    t != null && t.supportsIncline ? t.maxIncline.round() : 0,
+                  ),
+                ),
+              ],
             ),
             trailing: dev.busy
                 ? const SizedBox(
@@ -298,14 +314,20 @@ class _DeviceCard extends StatelessWidget {
                     height: 24,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : t != null && !active
-                ? TextButton(
-                    onPressed: dev.disconnectTreadmill,
-                    child: Text(l10n.disconnect),
-                  )
                 : null,
           ),
-          if (t == null && !dev.busy)
+          if (t != null && !active)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: dev.disconnectTreadmill,
+                  child: Text(l10n.disconnect),
+                ),
+              ),
+            ),
+          if (t == null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Row(
@@ -314,25 +336,27 @@ class _DeviceCard extends StatelessWidget {
                     child: FilledButton.tonalIcon(
                       icon: const Icon(Icons.bluetooth_searching),
                       label: Text(l10n.connect),
-                      onPressed: () async {
-                        final d = await showScanSheet(
-                          context,
-                          ScanKind.treadmill,
-                        );
-                        if (d != null && context.mounted) {
-                          await dev.connectTreadmill(
-                            d,
-                            context.read<SettingsStore>(),
-                          );
-                        }
-                      },
+                      onPressed: dev.busy
+                          ? null
+                          : () async {
+                              final d = await showScanSheet(
+                                context,
+                                ScanKind.treadmill,
+                              );
+                              if (d != null && context.mounted) {
+                                await dev.connectTreadmill(
+                                  d,
+                                  context.read<SettingsStore>(),
+                                );
+                              }
+                            },
                     ),
                   ),
                   const SizedBox(width: 8),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.science_outlined),
                     label: const Text('Demo'),
-                    onPressed: dev.connectDemo,
+                    onPressed: dev.busy ? null : dev.connectDemo,
                   ),
                 ],
               ),

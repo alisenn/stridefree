@@ -63,7 +63,7 @@
     }
   },
   "count": "Count",
-  "countdown3Seconds": "3-second countdown",
+  "countdown3Seconds": "3-second countdown on start and resume",
   "countdownPrompt": "Does your treadmill also count down before starting? If so, we can turn off the app's 3-second countdown.",
   "countdownSwitchHelp": "Turn off if your treadmill counts down by itself",
   "csvColumnsHelp": "Columns: date, duration, distance, calories (e.g. \"05.11.2025 07:30, 32:10, 5.2, 310\").",
@@ -319,7 +319,7 @@
   "previousYear": "the previous year",
   "profile": "Profile",
   "profileAndSettings": "Profile & Settings",
-  "profileFormulaHelp": "Calories are based on your weight (ACSM formula), heart-rate zones on your age (max {maxHr} bpm). If the treadmill doesn't count steps, they're estimated from your height and speed (≈).",
+  "profileFormulaHelp": "Calories are based on your weight, heart-rate zones on your age (max {maxHr} bpm). If the treadmill doesn't count steps, they're estimated from your height and speed (≈).",
   "@profileFormulaHelp": {
     "placeholders": {
       "maxHr": {
@@ -375,7 +375,7 @@
   "saveHistory": "Save to history",
   "saveTCXStravaGarmin": "Save as TCX (Strava / Garmin)",
   "scanHeartRateHint": "Put on your chest strap or turn on heart-rate broadcast on your watch.",
-  "scanHint": "Turn on the treadmill. Treadmills with FTMS or FitShow modules are supported.",
+  "scanHint": "Turn on the treadmill. Works with most Bluetooth treadmills (FTMS, FitShow).",
   "scanShowAllHelp": "Turn on if your treadmill is not listed",
   "searching": "Searching…",
   "secondsShort": "{seconds}s",
@@ -612,5 +612,32 @@
         "type": "String"
       }
     }
-  }
+  },
+  "deleteProgram": "Delete program?",
+  "discardChanges": "Discard changes?",
+  "discardChangesBody": "Your changes to this program have not been saved.",
+  "discard": "Discard",
+  "segmentDeleted": "Segment deleted",
+  "undo": "Undo",
+  "segmentSummary": "{number}. {duration} · {speed} km/h{incline, plural, =0{} other{ · {incline}%}}",
+  "@segmentSummary": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "duration": {
+        "type": "String"
+      },
+      "speed": {
+        "type": "String"
+      },
+      "incline": {
+        "type": "int"
+      }
+    }
+  },
+  "previousPeriod": "Previous period",
+  "nextPeriod": "Next period",
+  "advanced": "Advanced",
+  "advancedHelp": "Manual incline, FitShow, heart-rate zones"
 }

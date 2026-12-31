@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'l10n.dart';
@@ -33,8 +34,14 @@ class MetricTile extends StatelessWidget {
   final IconData icon;
   final Color? color;
 
+  /// Makes the tile a choice (which value the chart shows).
+  final VoidCallback? onTap;
+  final bool selected;
+
   const MetricTile({
     super.key,
+    this.onTap,
+    this.selected = false,
     required this.label,
     required this.value,
     this.unit,
@@ -45,12 +52,16 @@ class MetricTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Container(
+    final tile = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHigh,
+        color: selected ? cs.secondaryContainer : cs.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(16),
-        border: color != null ? Border.all(color: color!, width: 2) : null,
+        border: color != null
+            ? Border.all(color: color!, width: 2)
+            : onTap != null
+            ? Border.all(color: selected ? cs.primary : cs.outlineVariant)
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -103,6 +114,16 @@ class MetricTile extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+    if (onTap == null) return tile;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: tile,
       ),
     );
   }
@@ -282,7 +303,14 @@ class _ProgramPainter extends CustomPainter {
   final WorkoutProgram p;
   final int? elapsed;
   final Color active, incline, idle;
-  _ProgramPainter(this.p, this.elapsed, this.active, this.incline, this.idle);
+  _ProgramPainter(this.p, this.elapsed, this.active, this.incline, this.idle)
+    : _shape = [
+        for (final s in p.segments) (s.durationSec, s.speed, s.incline),
+      ];
+
+  /// Copy of the values: the editor changes the program in place, so comparing
+  /// the program itself would miss it.
+  final List<(int, double, double)> _shape;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -350,7 +378,7 @@ class _ProgramPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ProgramPainter old) =>
-      old.elapsed != elapsed || old.p != p;
+      old.elapsed != elapsed || !listEquals(old._shape, _shape);
 }
 
 /// Line chart from samples taken every 5 s.
@@ -435,7 +463,7 @@ class SampleLineChart extends StatelessWidget {
                 reservedSize: 34,
                 interval: step,
                 getTitlesWidget: (v, m) => Text(
-                  v.toStringAsFixed(0),
+                  v.localized(0),
                   style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant),
                 ),
               ),
@@ -462,7 +490,7 @@ class SampleLineChart extends StatelessWidget {
               getTooltipItems: (spots) => spots
                   .map(
                     (s) => LineTooltipItem(
-                      '${s.y.toStringAsFixed(1)} $unit',
+                      '${s.y.localized(1)} $unit',
                       TextStyle(color: color, fontWeight: FontWeight.w600),
                     ),
                   )
@@ -564,7 +592,10 @@ class PeriodBarChart extends StatelessWidget {
                       final show =
                           every == 1 ||
                           i == 0 ||
-                          (i + 1) % every == 0 ||
+                          ((i + 1) % every == 0 &&
+                              // Leave room for today's label next to it.
+                              (highlight < 0 ||
+                                  (i - highlight).abs() * 2 >= every)) ||
                           i == highlight;
                       if (!show) return const SizedBox();
                       return Text(
